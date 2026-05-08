@@ -191,7 +191,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("ReporterId");
 
-                    b.ToTable("FeedbackReports", (string)null);
+                    b.ToTable("FeedbackReports");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.Meeting", b =>
@@ -231,7 +231,48 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("HostId");
 
-                    b.ToTable("Meetings", (string)null);
+                    b.ToTable("Meetings");
+                });
+
+            modelBuilder.Entity("MeetIQ.Domain.Entities.MeetingInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("InvitedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InvitedById")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("InvitedByUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("InvitedUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("MeetingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvitedById");
+
+                    b.HasIndex("InvitedUserId");
+
+                    b.HasIndex("MeetingId");
+
+                    b.ToTable("MeetingInvitations");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.MeetingParticipant", b =>
@@ -259,7 +300,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("MeetingParticipants", (string)null);
+                    b.ToTable("MeetingParticipants");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.MeetingSummary", b =>
@@ -289,7 +330,7 @@ namespace MeetIQ.Infrastructure.Migrations
                     b.HasIndex("MeetingId")
                         .IsUnique();
 
-                    b.ToTable("MeetingSummaries", (string)null);
+                    b.ToTable("MeetingSummaries");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.MeetingTranscript", b =>
@@ -319,7 +360,7 @@ namespace MeetIQ.Infrastructure.Migrations
                     b.HasIndex("MeetingId")
                         .IsUnique();
 
-                    b.ToTable("MeetingTranscripts", (string)null);
+                    b.ToTable("MeetingTranscripts");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.Note", b =>
@@ -374,7 +415,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("MeetingId");
 
-                    b.ToTable("Notes", (string)null);
+                    b.ToTable("Notes");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.NoteTag", b =>
@@ -389,7 +430,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("TagId");
 
-                    b.ToTable("NoteTags", (string)null);
+                    b.ToTable("NoteTags");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.Notification", b =>
@@ -438,7 +479,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Notifications", (string)null);
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.Tag", b =>
@@ -455,7 +496,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tags", (string)null);
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.TaskItem", b =>
@@ -505,7 +546,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("TaskItems", (string)null);
+                    b.ToTable("TaskItems");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -687,6 +728,33 @@ namespace MeetIQ.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Host");
+                });
+
+            modelBuilder.Entity("MeetIQ.Domain.Entities.MeetingInvitation", b =>
+                {
+                    b.HasOne("MeetIQ.Domain.Entities.ApplicationUser", "InvitedBy")
+                        .WithMany()
+                        .HasForeignKey("InvitedById")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MeetIQ.Domain.Entities.ApplicationUser", "InvitedUser")
+                        .WithMany()
+                        .HasForeignKey("InvitedUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MeetIQ.Domain.Entities.Meeting", "Meeting")
+                        .WithMany("Invitations")
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("InvitedBy");
+
+                    b.Navigation("InvitedUser");
+
+                    b.Navigation("Meeting");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.MeetingParticipant", b =>
@@ -877,6 +945,8 @@ namespace MeetIQ.Infrastructure.Migrations
             modelBuilder.Entity("MeetIQ.Domain.Entities.Meeting", b =>
                 {
                     b.Navigation("CalendarEvent");
+
+                    b.Navigation("Invitations");
 
                     b.Navigation("Notes");
 
