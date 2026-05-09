@@ -243,13 +243,9 @@ namespace MeetIQ.Infrastructure.Migrations
                     b.Property<DateTime>("InvitedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("InvitedById")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
                     b.Property<string>("InvitedByUserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("InvitedUserId")
                         .IsRequired()
@@ -266,7 +262,7 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("InvitedById");
+                    b.HasIndex("InvitedByUserId");
 
                     b.HasIndex("InvitedUserId");
 
@@ -440,7 +436,8 @@ namespace MeetIQ.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ActionUrl")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -453,7 +450,8 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.Property<string>("Message")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("datetime2");
@@ -466,7 +464,8 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("Type")
                         .HasColumnType("int");
@@ -477,9 +476,11 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "CreatedAt");
 
-                    b.ToTable("Notifications");
+                    b.HasIndex("UserId", "IsRead", "IsDeleted");
+
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.Tag", b =>
@@ -734,14 +735,14 @@ namespace MeetIQ.Infrastructure.Migrations
                 {
                     b.HasOne("MeetIQ.Domain.Entities.ApplicationUser", "InvitedBy")
                         .WithMany()
-                        .HasForeignKey("InvitedById")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("MeetIQ.Domain.Entities.ApplicationUser", "InvitedUser")
                         .WithMany()
                         .HasForeignKey("InvitedUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("MeetIQ.Domain.Entities.Meeting", "Meeting")
