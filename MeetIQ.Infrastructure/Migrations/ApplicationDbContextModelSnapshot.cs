@@ -506,6 +506,9 @@ namespace MeetIQ.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AssigneeId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -542,6 +545,8 @@ namespace MeetIQ.Infrastructure.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssigneeId");
 
                     b.HasIndex("MeetingId");
 
@@ -859,15 +864,22 @@ namespace MeetIQ.Infrastructure.Migrations
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.TaskItem", b =>
                 {
+                    b.HasOne("MeetIQ.Domain.Entities.ApplicationUser", "Assignee")
+                        .WithMany("AssignedTasks")
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MeetIQ.Domain.Entities.Meeting", "Meeting")
                         .WithMany("Tasks")
                         .HasForeignKey("MeetingId");
 
                     b.HasOne("MeetIQ.Domain.Entities.ApplicationUser", "User")
-                        .WithMany("AssignedTasks")
+                        .WithMany("Tasks")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Assignee");
 
                     b.Navigation("Meeting");
 
@@ -936,6 +948,8 @@ namespace MeetIQ.Infrastructure.Migrations
                     b.Navigation("Notes");
 
                     b.Navigation("Participations");
+
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("MeetIQ.Domain.Entities.CalendarEvent", b =>
