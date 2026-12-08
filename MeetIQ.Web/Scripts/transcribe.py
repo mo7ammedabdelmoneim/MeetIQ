@@ -31,11 +31,16 @@ def transcribe(audio_path: str, model_name: str) -> dict:
 
         start = time.time()
 
-        # transcribe — fp16=False for CPU (most dev machines have no GPU)
+        # transcribe — fp16=False for CPU; anti-hallucination thresholds for cleaner output
         result = model.transcribe(
             audio_path,
             fp16=False,
-            verbose=False
+            verbose=False,
+            condition_on_previous_text=False,
+            temperature=(0.0, 0.2, 0.4),
+            compression_ratio_threshold=2.4,
+            logprob_threshold=-1.0,
+            no_speech_threshold=0.6,
         )
 
         elapsed = round(time.time() - start, 2)
@@ -51,12 +56,18 @@ def transcribe(audio_path: str, model_name: str) -> dict:
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
     parser = argparse.ArgumentParser()
     parser.add_argument("audio_path", help="Path to the audio file")
     parser.add_argument(
         "--model",
         default="base",
-        choices=["tiny", "base", "small", "medium"],
+        choices=["tiny", "base", "small", "medium", "turbo", "large-v3"],
         help="Whisper model size (default: base)"
     )
     args = parser.parse_args()
@@ -64,7 +75,7 @@ def main():
     result = transcribe(args.audio_path, args.model)
 
     # Print ONLY JSON to stdout — ASP.NET reads this
-    print(json.dumps(result, ensure_ascii=False))
+    print(json.dumps(result, ensure_ascii=True))
 
 
 if __name__ == "__main__":

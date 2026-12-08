@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -60,8 +61,15 @@ namespace MeetIQ.Infrastructure.Services
                     Arguments = args,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8,
                     UseShellExecute = false,
                     CreateNoWindow = true,
+                    Environment =
+                    {
+                        ["PYTHONIOENCODING"] = "utf-8",
+                        ["PYTHONUTF8"] = "1",
+                    }
                 }
             };
 
@@ -71,7 +79,28 @@ namespace MeetIQ.Infrastructure.Services
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
 
-            await process.WaitForExitAsync(cts.Token);
+            try
+            {
+                await process.WaitForExitAsync(cts.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill(entireProcessTree: true);
+                }
+                catch
+                {
+                    // Ignore errors if the process exited concurrently
+                }
+
+                _logger.LogError(
+                    "Whisper transcription timed out after {TimeoutSeconds} seconds for {File}",
+                    _opts.TimeoutSeconds, audioFilePath);
+
+                throw new TimeoutException($"Transcription timed out after {_opts.TimeoutSeconds} seconds.");
+            }
 
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
@@ -79,7 +108,20 @@ namespace MeetIQ.Infrastructure.Services
             if (process.ExitCode != 0)
             {
                 _logger.LogError("Whisper process failed.\nSTDERR: {Err}", stderr);
-                throw new InvalidOperationException($"Whisper failed: {stderr}");
+
+                var lastErrorLine = (stderr ?? string.Empty)
+                    .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .LastOrDefault(line =>
+                        !line.Contains("frames/s", StringComparison.OrdinalIgnoreCase) &&
+                        !line.Contains("%|", StringComparison.Ordinal));
+
+                var summary = string.IsNullOrEmpty(lastErrorLine)
+                    ? $"Process exited with code {process.ExitCode}"
+                    : lastErrorLine.Length > 300
+                        ? lastErrorLine[..300]
+                        : lastErrorLine;
+
+                throw new InvalidOperationException($"Whisper failed: {summary}");
             }
 
             // Whisper may print extra text before the JSON (e.g. "Detected language: English")

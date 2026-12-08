@@ -4,9 +4,10 @@ using MeetIQ.Application.DependencyInjection;
 using MeetIQ.Application.Features.Meetings.Hubs;
 using MeetIQ.Infrastructure.DependencyInjection;
 using MeetIQ.Infrastructure.Identity;
-using MeetIQ.Infrastructure.Jobs;
+using MeetIQ.Web.Infrastructure.Jobs;
 using MeetIQ.Infrastructure.Services;
 using MeetIQ.Infrastructure.SignalR;
+using Microsoft.AspNetCore.HttpOverrides;
 using MeetIQ.Web.Infrastructure;
 
 namespace MeetIQ.Web
@@ -40,6 +41,7 @@ namespace MeetIQ.Web
             builder.Services.AddScoped<TaskDueSoonJob>();
             builder.Services.AddScoped<TaskOverdueJob>();
             builder.Services.AddScoped<MeetingStartingSoonJob>();
+            builder.Services.AddScoped<TranscribeMeetingJob>();
 
             // Build 
             var app = builder.Build();
@@ -62,6 +64,11 @@ namespace MeetIQ.Web
             {
                 await scope.ServiceProvider.SeedIdentityAsync();
             }
+
+            app.UseForwardedHeaders(new ForwardedHeadersOptions
+            {
+                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+            });
 
             app.UseHttpsRedirection();
             app.UseStaticFiles();

@@ -1,8 +1,8 @@
-﻿using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
-namespace MeetIQ.Infrastructure.Jobs
+namespace MeetIQ.Web.Infrastructure.Jobs
 {
     public class TaskOverdueJob
     {

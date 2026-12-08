@@ -1,8 +1,8 @@
-﻿using MediatR;
+using MediatR;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Meetings.Hubs;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 using Microsoft.AspNetCore.SignalR;
 
@@ -52,16 +52,16 @@ namespace MeetIQ.Application.Features.Meetings.Commands.EndMeetingCommand
 
             var invitedUserIds = await meetingRepository.GetInvitedUserIdsAsync(request.MeetingId);
 
-            var notifyTasks = invitedUserIds.Select(uid =>
-                notificationService.NotifyMeetingAsync(
+            foreach (var uid in invitedUserIds)
+            {
+                await notificationService.NotifyMeetingAsync(
                     userId: uid,
                     type: NotificationType.MeetingEnded,
                     title: "Meeting Ended",
                     message: $"\"{meeting.Title}\" has ended",
                     meetingId: meeting.Id,
-                    actionUrl: $"/Meetings/Details/{meeting.Id}"));
-
-            await Task.WhenAll(notifyTasks);
+                    actionUrl: $"/Meetings/Details/{meeting.Id}");
+            }
 
             return true;
         }

@@ -2,6 +2,7 @@
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Tasks.Services;
 using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
 
@@ -12,18 +13,21 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
         private readonly ITaskRepository taskRepository;
         private readonly IMeetingRepository meetingRepository;
         private readonly IUserRepository userRepository;
-        private readonly ITaskAssignmentValidator assignmentValidator; 
+        private readonly ITaskAssignmentValidator assignmentValidator;
+        private readonly INotificationService notificationService;
 
         public CreateTaskCommandHandler(
             ITaskRepository taskRepository,
             IMeetingRepository meetingRepository,
             IUserRepository userRepository,
-            ITaskAssignmentValidator assignmentValidator)
+            ITaskAssignmentValidator assignmentValidator,
+            INotificationService notificationService)
         {
             this.taskRepository = taskRepository;
             this.meetingRepository = meetingRepository;
             this.userRepository = userRepository;
             this.assignmentValidator = assignmentValidator;
+            this.notificationService = notificationService;
         }
 
         public async Task<Guid> Handle(
@@ -70,6 +74,18 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
 
             await taskRepository.AddAsync(task);
             await taskRepository.SaveChangesAsync();
+
+            if (!string.IsNullOrEmpty(assigneeId) && assigneeId != request.UserId)
+            {
+                await notificationService.NotifyAsync(
+                    userId: assigneeId,
+                    type: NotificationType.TaskAssigned,
+                    title: "New Task Assigned",
+                    message: $"You have been assigned to \"{task.Title}\".",
+                    actionUrl: $"/Tasks/Details/{task.Id}",
+                    referenceId: task.Id,
+                    referenceType: NotificationReferenceType.Task);
+            }
 
             return task.Id;
         }

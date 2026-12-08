@@ -4,12 +4,10 @@ using MeetIQ.Application.Features.Tasks.Services;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
-using MeetIQ.Application.Services;
 using MeetIQ.Domain.Entities;
+using MeetIQ.Infrastructure.Identity;
+using MeetIQ.Infrastructure.Persistence;
 using MeetIQ.Infrastructure.Persistence.Repositories;
-using MeetIQ.Infrastructure.Presistence;
-using MeetIQ.Infrastructure.Presistence.Repositories;
-using MeetIQ.Infrastructure.Repositories;
 using MeetIQ.Infrastructure.Services;
 using MeetIQ.Infrastructure.SignalR;
 using Microsoft.AspNetCore.Identity;
@@ -131,10 +129,10 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IFileStorageService, LocalFileStorageService>();
             services.AddScoped<IRecordingService, RecordingService>();
-            services.AddScoped<ITranscriptionService, WhisperTranscriptionService>();
+            services.AddScoped<WhisperTranscriptionService>();
+            services.AddHttpClient<ITranscriptionService, GroqTranscriptionService>();
             services.AddScoped<ITaskAssignmentValidator, TaskAssignmentValidator>();
             services.AddHttpClient<IAnalysisService, GroqAnalysisService>();
-            services.AddScoped<ITranscriptionService, WhisperTranscriptionService>();
             services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
                        
             

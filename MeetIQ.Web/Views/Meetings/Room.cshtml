@@ -233,42 +233,92 @@
         let displayStream = null;
         let micStream = null;
         let audioCtx = null;
+        let silenceCheckInterval = null;
+        let recordingHadSound = false;
 
         async function toggleRecording() {
             isRecording ? stopRecording() : await startRecording();
         }
 
+        function cleanupRecordingResources() {
+            if (silenceCheckInterval) {
+                clearInterval(silenceCheckInterval);
+                silenceCheckInterval = null;
+            }
+            displayStream?.getTracks().forEach(t => t.stop());
+            micStream?.getTracks().forEach(t => t.stop());
+            audioCtx?.close();
+            displayStream = micStream = audioCtx = null;
+        }
+
         async function startRecording() {
+            audioCtx = new AudioContext();
             try {
                 displayStream = await navigator.mediaDevices.getDisplayMedia({
                     video: true,
-                    audio: { echoCancellation: false, noiseSuppression: false, sampleRate: 44100 }
+                    audio: { echoCancellation: false, noiseSuppression: false }
                 });
                 displayStream.getVideoTracks().forEach(t => t.stop());
 
                 const tabAudioTracks = displayStream.getAudioTracks();
                 if (!tabAudioTracks.length) {
                     alert('No tab audio found.\n\nIn the browser picker:\n1. Choose "This Tab"\n2. Enable "Share tab audio"');
-                    displayStream.getTracks().forEach(t => t.stop());
-                    displayStream = null;
+                    cleanupRecordingResources();
                     return;
                 }
 
                 micStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: true, noiseSuppression: true, sampleRate: 44100 },
+                    audio: { echoCancellation: true, noiseSuppression: true },
                     video: false
                 });
 
-                audioCtx = new AudioContext({ sampleRate: 44100 });
                 const dest = audioCtx.createMediaStreamDestination();
-                audioCtx.createMediaStreamSource(new MediaStream(tabAudioTracks)).connect(dest);
-                audioCtx.createMediaStreamSource(micStream).connect(dest);
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 2048;
+
+                audioCtx.createMediaStreamSource(new MediaStream(tabAudioTracks)).connect(analyser);
+                audioCtx.createMediaStreamSource(micStream).connect(analyser);
+                analyser.connect(dest);
+
+                if (audioCtx.state === 'suspended') await audioCtx.resume();
+                console.log('Recording AudioContext state:', audioCtx.state);
+
+                recordingHadSound = false;
+                const recordingStartedAt = Date.now();
+                let silenceWarningShown = false;
+                const timeDomainData = new Uint8Array(analyser.fftSize);
+
+                silenceCheckInterval = setInterval(() => {
+                    analyser.getByteTimeDomainData(timeDomainData);
+                    let peak = 0;
+                    for (let i = 0; i < timeDomainData.length; i++) {
+                        const amplitude = Math.abs(timeDomainData[i] - 128) / 128;
+                        if (amplitude > peak) peak = amplitude;
+                    }
+                    if (peak > 0.01) {
+                        recordingHadSound = true;
+                        if (silenceWarningShown) {
+                            silenceWarningShown = false;
+                            const label = document.getElementById('rec-label');
+                            if (label && isRecording) label.textContent = 'Stop';
+                        }
+                    } else if (!recordingHadSound && !silenceWarningShown && Date.now() - recordingStartedAt >= 8000) {
+                        silenceWarningShown = true;
+                        const warning = "No audio detected. Check your microphone and that 'Share tab audio' is enabled.";
+                        console.warn(warning);
+                        const label = document.getElementById('rec-label');
+                        if (label && isRecording) label.textContent = warning;
+                    }
+                }, 1000);
 
                 const mimeType = getSupportedMimeType();
                 audioChunks = [];
                 mediaRecorder = new MediaRecorder(dest.stream, { mimeType });
                 mediaRecorder.ondataavailable = e => { if (e.data?.size > 0) audioChunks.push(e.data); };
-                mediaRecorder.onstop = () => uploadRecording();
+                mediaRecorder.onstop = () => {
+                    cleanupRecordingResources();
+                    uploadRecording();
+                };
                 mediaRecorder.start(10_000);
                 isRecording = true;
                 setRecordingUI(true);
@@ -276,10 +326,7 @@
                 tabAudioTracks[0].onended = () => { if (isRecording) stopRecording(); };
 
             } catch (err) {
-                displayStream?.getTracks().forEach(t => t.stop());
-                micStream?.getTracks().forEach(t => t.stop());
-                audioCtx?.close();
-                displayStream = micStream = audioCtx = null;
+                cleanupRecordingResources();
                 if (err.name === 'NotAllowedError') return;
                 console.error('Recording error:', err);
                 alert('Could not start recording: ' + err.message);
@@ -288,10 +335,6 @@
 
         function stopRecording() {
             if (mediaRecorder?.state !== 'inactive') mediaRecorder?.stop();
-            displayStream?.getTracks().forEach(t => t.stop());
-            micStream?.getTracks().forEach(t => t.stop());
-            audioCtx?.close();
-            displayStream = micStream = audioCtx = null;
             isRecording = false;
             setRecordingUI(false);
         }
@@ -408,7 +451,11 @@
         function stopAndWaitForUpload() {
             return new Promise(resolve => {
                 if (!isRecording) { resolve(); return; }
-                mediaRecorder.onstop = async () => { await uploadRecording(); resolve(); };
+                mediaRecorder.onstop = async () => {
+                    cleanupRecordingResources();
+                    await uploadRecording();
+                    resolve();
+                };
                 stopRecording();
             });
         }

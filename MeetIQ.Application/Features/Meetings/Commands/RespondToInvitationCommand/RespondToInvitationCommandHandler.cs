@@ -1,8 +1,8 @@
-﻿using MediatR;
+using MediatR;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationCommand

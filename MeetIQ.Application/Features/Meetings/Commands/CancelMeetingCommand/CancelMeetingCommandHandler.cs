@@ -1,7 +1,7 @@
-﻿using MediatR;
+using MediatR;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.CancelMeetingCommand
@@ -39,16 +39,16 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CancelMeetingCommand
 
             var invitedUserIds = await meetingRepository.GetInvitedUserIdsAsync(request.MeetingId);
 
-            var notifyTasks = invitedUserIds.Select(uid =>
-                notificationService.NotifyMeetingAsync(
+            foreach (var uid in invitedUserIds)
+            {
+                await notificationService.NotifyMeetingAsync(
                     userId: uid,
                     type: NotificationType.MeetingCancelled,
                     title: "Meeting Cancelled",
                     message: $"\"{meeting.Title}\" has been cancelled",
                     meetingId: meeting.Id,
-                    actionUrl: "/Meetings"));
-
-            await Task.WhenAll(notifyTasks);
+                    actionUrl: "/Meetings");
+            }
 
             return true;
         }

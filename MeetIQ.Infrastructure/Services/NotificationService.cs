@@ -1,10 +1,11 @@
 ﻿using MediatR;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
 
-namespace MeetIQ.Application.Services
+namespace MeetIQ.Infrastructure.Services
 {
     public class NotificationService : INotificationService
     {

@@ -333,5 +333,11 @@ else
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape') closeDeleteModal();
         });
+
+        window.addEventListener('meetiq:notification', (e) => {
+            if (e.detail && e.detail.type === @((int)NotificationType.TaskAssigned)) {
+                setTimeout(() => window.location.reload(), 1200);
+            }
+        });
     </script>
 }

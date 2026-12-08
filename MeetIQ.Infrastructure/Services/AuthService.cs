@@ -101,9 +101,8 @@ namespace MeetIQ.Infrastructure.Services
                 if (existingUser == null)
                     throw new NotFoundException("User not found");
 
-                await _signInManager.SignOutAsync();
-
-                await _signInManager.SignInAsync(existingUser, false);
+                if (!existingUser.IsActive)
+                    throw new BadRequestException("Inactive email");
 
                 return new AuthResponse
                 {
@@ -118,7 +117,7 @@ namespace MeetIQ.Infrastructure.Services
             if (string.IsNullOrWhiteSpace(email))
                 throw new BadRequestException("Email not provided by external provider");
 
-            var name = info.Principal.FindFirstValue(ClaimTypes.Name);
+            var name = info.Principal.FindFirstValue(ClaimTypes.Name) ?? email.Split('@')[0];
 
             var picture = info.Principal.FindFirst("picture")?.Value;
 

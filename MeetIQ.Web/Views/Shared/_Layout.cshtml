@@ -375,8 +375,6 @@
     <!-- Scripts -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="~/lib/signalr/signalr.min.js"></script>
-    <script src="~/js/realtime.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 
     <script>
@@ -507,28 +505,26 @@
                 }
 
                 function updateBadge(count) {
-                    const bell = document.querySelector('a[href="/Notifications"]');
-                    if (!bell) return;
-                    let badge = bell.querySelector('[data-badge]');
-                    if (count <= 0) { badge?.remove(); return; }
-                    if (!badge) {
-                        badge = document.createElement('span');
-                        badge.setAttribute('data-badge', '');
-                        badge.style.cssText = `
-                            position:absolute;top:-2px;right:-2px;
-                            min-width:16px;height:16px;padding:0 4px;
-                            border-radius:99px;background:#3366ff;color:#fff;
-                            font-size:10px;font-weight:700;display:flex;
-                            align-items:center;justify-content:center;
-                            font-family:'DM Sans',sans-serif;line-height:1;
-                        `;
-                        bell.style.position = 'relative';
-                        bell.appendChild(badge);
+                    if (window.updateNotifBadge) {
+                        window.updateNotifBadge(count);
+                        return;
                     }
-                    badge.textContent = count > 99 ? '99+' : count;
+                    const badge = document.getElementById('notif-badge');
+                    if (!badge) return;
+                    if (count <= 0) {
+                        badge.classList.add('hidden');
+                        badge.textContent = '0';
+                        return;
+                    }
+                    badge.textContent = count > 99 ? '99+' : String(count);
+                    badge.classList.remove('hidden');
                 }
 
-                connection.on("ReceiveNotification", showToast);
+                connection.on("ReceiveNotification", (notification) => {
+                    showToast(notification);
+                    window.prependNotifToPanel?.(notification);
+                    window.dispatchEvent(new CustomEvent('meetiq:notification', { detail: notification }));
+                });
                 connection.on("UpdateUnreadCount",   updateBadge);
                 connection.start().catch(err => console.warn("[SignalR] Connection failed:", err));
 

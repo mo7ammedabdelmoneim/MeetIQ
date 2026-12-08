@@ -1,8 +1,8 @@
-﻿using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
-namespace MeetIQ.Infrastructure.Jobs
+namespace MeetIQ.Web.Infrastructure.Jobs
 {
     public class MeetingStartingSoonJob
     {
@@ -51,8 +51,9 @@ namespace MeetIQ.Infrastructure.Jobs
                     .Distinct();
 
                 // Notify everyone (host + all participants)
-                var notifications = allUserIds.Select(userId =>
-                    notificationService.NotifyAsync(
+                foreach (var userId in allUserIds)
+                {
+                    await notificationService.NotifyAsync(
                         userId: userId,
                         type: NotificationType.MeetingStartingSoon,
                         title: "Meeting Starting Soon",
@@ -60,9 +61,8 @@ namespace MeetIQ.Infrastructure.Jobs
                         actionUrl: $"/Meetings/Details/{meeting.Id}",
                         referenceId: meeting.Id,
                         referenceType: NotificationReferenceType.Meeting
-                    ));
-
-                await Task.WhenAll(notifications);
+                    );
+                }
                 notified++;
             }
 

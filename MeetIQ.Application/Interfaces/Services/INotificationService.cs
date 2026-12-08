@@ -1,6 +1,6 @@
 ﻿using MeetIQ.Domain.Enums;
 
-namespace MeetIQ.Application.Services
+namespace MeetIQ.Application.Interfaces.Services
 {
     /// Thin wrapper around CreateNotificationCommand.
     /// Inject this wherever you need to fire a notification

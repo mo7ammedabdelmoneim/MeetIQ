@@ -1,29 +1,28 @@
-﻿using MediatR;
+using MediatR;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace MeetIQ.Application.Features.Transcripts.Commands.TranscribeMeetingCommand
+namespace MeetIQ.Application.Features.Meetings.Commands.TranscribeMeetingCommand
 {
     public class TranscribeMeetingCommandHandler
         : IRequestHandler<TranscribeMeetingCommand, TranscribeMeetingResult>
     {
         private readonly ITranscriptRepository transcriptionRepository;
         private readonly ITranscriptionService _transcription;
-        private readonly IWebHostEnvironment _env;
+        private readonly IRecordingService _recordingService;
         private readonly ILogger<TranscribeMeetingCommandHandler> _logger;
 
         public TranscribeMeetingCommandHandler(
             ITranscriptRepository transcriptionRepository,
             ITranscriptionService transcription,
-            IWebHostEnvironment env,
+            IRecordingService recordingService,
             ILogger<TranscribeMeetingCommandHandler> logger)
         {
             this.transcriptionRepository = transcriptionRepository;
             _transcription = transcription;
-            _env = env;
+            _recordingService = recordingService;
             _logger = logger;
         }
 
@@ -39,13 +38,17 @@ namespace MeetIQ.Application.Features.Transcripts.Commands.TranscribeMeetingComm
             if (string.IsNullOrEmpty(transcript.AudioFilePath))
                 return new(false, null, "Audio file path is missing.");
 
-            // Build absolute path from relative wwwroot path
-            var absolutePath = Path.Combine(
-                _env.WebRootPath,
-                transcript.AudioFilePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)
-            );
+            var trimmedPath = transcript.AudioFilePath.Trim();
+            if (trimmedPath.StartsWith("/recordings/", StringComparison.OrdinalIgnoreCase) ||
+                trimmedPath.StartsWith("recordings/", StringComparison.OrdinalIgnoreCase))
+            {
+                return new(false, null,
+                    "Recording uses a legacy public path and is no longer accessible. Please re-record or re-upload the meeting audio.");
+            }
 
-            if (!File.Exists(absolutePath))
+            var absolutePath = await _recordingService.GetPathAsync(request.MeetingId, ct);
+
+            if (string.IsNullOrEmpty(absolutePath))
                 return new(false, null, "Audio file not found on disk.");
 
             transcript.Status = TranscriptStatus.Transcribing;

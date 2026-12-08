@@ -29,6 +29,7 @@ namespace MeetIQ.Web.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(RegisterDto dto)
         {
             if (!ModelState.IsValid)
@@ -59,6 +60,7 @@ namespace MeetIQ.Web.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginDto dto)
         {
             if (!ModelState.IsValid)
@@ -83,6 +85,7 @@ namespace MeetIQ.Web.Controllers
         // Logout
         [Authorize]
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             await signInManager.SignOutAsync();
@@ -92,6 +95,7 @@ namespace MeetIQ.Web.Controllers
 
         //ExternalLogin
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult ExternalLogin(string provider, string? returnUrl = null)
         {
             var redirectUrl = Url.Action("ExternalLoginCallback", "Auth", new { returnUrl });
@@ -105,7 +109,7 @@ namespace MeetIQ.Web.Controllers
         {
             if (remoteError != null)
             {
-                ModelState.AddModelError("", $"Error from provider: {remoteError}");
+                TempData["LoginError"] = $"Error from provider: {remoteError}";
                 return RedirectToAction("Login");
             }
 
@@ -113,20 +117,23 @@ namespace MeetIQ.Web.Controllers
 
             if (info == null)
             {
-                ModelState.AddModelError("", "Error loading external login info");
+                TempData["LoginError"] = "Error loading external login info.";
                 return RedirectToAction("Login");
             }
 
             try
             {
                 var command = new ExternalLoginCommand(info, returnUrl);
-                var result = await _mediator.Send(command);
+                await _mediator.Send(command);
+
+                if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    return LocalRedirect(returnUrl);
 
                 return RedirectToAction("Index", "Home");
             }
             catch (Exception ex)
             {
-                ModelState.AddModelError("", ex.Message);
+                TempData["LoginError"] = ex.Message;
                 return RedirectToAction("Login");
             }
         }

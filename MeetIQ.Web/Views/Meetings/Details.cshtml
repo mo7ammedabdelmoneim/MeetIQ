@@ -21,41 +21,6 @@
 }
 
 <!-- ══════════════════════════════════════════
-     TRANSCRIBE OVERLAY
-══════════════════════════════════════════ -->
-<div id="transcribe-overlay"
-     class="hidden fixed inset-0 z-50 bg-surface/90 backdrop-blur-sm
-            flex flex-col items-center justify-center gap-4">
-    <div class="bg-surface-card border border-surface-border rounded-2xl p-8
-                flex flex-col items-center gap-5 w-80 shadow-2xl">
-
-        <!-- Animated mic icon -->
-        <div class="relative flex items-center justify-center w-16 h-16">
-            <span class="absolute inline-flex h-full w-full rounded-full bg-brand-500/20 animate-ping"></span>
-            <div class="relative w-14 h-14 rounded-full bg-brand-600/20 border border-brand-600/40
-                        flex items-center justify-center">
-                <i data-lucide="mic-2" class="w-6 h-6 text-brand-400"></i>
-            </div>
-        </div>
-
-        <div class="text-center">
-            <p class="text-white font-semibold text-sm">Transcribing Audio…</p>
-            <p class="text-slate-500 text-xs mt-1.5 leading-relaxed">
-                Whisper is converting your recording to text.<br/>This may take a minute.
-            </p>
-        </div>
-
-        <!-- Progress bar (indeterminate) -->
-        <div class="w-full bg-surface-border rounded-full h-1 overflow-hidden">
-            <div class="h-1 bg-brand-500 rounded-full animate-[progress_2s_ease-in-out_infinite]"
-                 style="width: 40%"></div>
-        </div>
-
-        <p class="text-slate-600 text-[11px]">Please don't close this tab</p>
-    </div>
-</div>
-
-<!-- ══════════════════════════════════════════
      ANALYZE OVERLAY
 ══════════════════════════════════════════ -->
 <div id="analyze-overlay"
@@ -256,8 +221,7 @@
                 </div>
                 @if (isHost && !transcriptDone && !transcriptRunning)
                 {
-                    <form id="transcribe-form" asp-action="Transcribe" method="post"
-                          onsubmit="showOverlay('transcribe-overlay')">
+                    <form id="transcribe-form" asp-action="Transcribe" method="post">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="meetingId" value="@Model.Id" />
                         <button type="submit"
@@ -269,7 +233,20 @@
                         </button>
                     </form>
                 }
-                @if (transcriptRunning)
+                @if (isHost && transcriptRunning)
+                {
+                    <button type="button" disabled
+                            class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg
+                                   bg-amber-500/10 border border-amber-500/20
+                                   text-amber-400 text-xs font-semibold opacity-75 cursor-not-allowed">
+                        <svg class="animate-spin w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                        </svg>
+                        Transcribing…
+                    </button>
+                }
+                else if (transcriptRunning)
                 {
                     <div class="flex items-center gap-2 text-xs text-amber-400 mt-1">
                         <svg class="animate-spin w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24">
@@ -1108,5 +1085,36 @@
         document.getElementById('review-modal')?.addEventListener('click', function (e) {
             if (e.target === this) closeReviewModal();
         });
+
+        @if (transcriptRunning)
+        {
+            <text>
+            (function () {
+                const POLL_INTERVAL_MS = 5000;
+                const MAX_POLL_MS = 15 * 60 * 1000;
+                const startedAt = Date.now();
+
+                const timer = setInterval(async () => {
+                    if (Date.now() - startedAt >= MAX_POLL_MS) {
+                        clearInterval(timer);
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/Meetings/TranscriptStatus/${MEETING_ID}`, {
+                            headers: { 'Accept': 'application/json' }
+                        });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (data.status === 'Completed' || data.status === 'Failed') {
+                            clearInterval(timer);
+                            window.location.reload();
+                        }
+                    } catch {
+                        // Ignore transient network errors and continue polling until timeout
+                    }
+                }, POLL_INTERVAL_MS);
+            })();
+            </text>
+        }
     </script>
 }

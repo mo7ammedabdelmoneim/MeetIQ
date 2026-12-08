@@ -34,8 +34,6 @@ namespace MeetIQ.Infrastructure.Services
     string meetingTitle,
     CancellationToken ct = default)
         {
-            _logger.LogWarning("Using Groq API Key: '{Key}'", _opts.ApiKey);
-
             var prompt = BuildPrompt(transcript, meetingTitle);
 
             var requestBody = new

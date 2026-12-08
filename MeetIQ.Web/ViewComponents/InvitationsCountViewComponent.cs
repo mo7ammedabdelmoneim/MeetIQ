@@ -2,24 +2,27 @@
 using Microsoft.AspNetCore.Mvc;
 using MeetIQ.Application.Interfaces.Repositories;
 
-public class InvitationsCountViewComponent : ViewComponent
+namespace MeetIQ.Web.ViewComponents
 {
-    private readonly IMeetingRepository meetingRepository;
-
-    public InvitationsCountViewComponent(IMeetingRepository meetingRepository)
+    public class InvitationsCountViewComponent : ViewComponent
     {
-        this.meetingRepository = meetingRepository;
-    }
+        private readonly IMeetingRepository meetingRepository;
 
-    public async Task<IViewComponentResult> InvokeAsync()
-    {
-        var userId = UserClaimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        public InvitationsCountViewComponent(IMeetingRepository meetingRepository)
+        {
+            this.meetingRepository = meetingRepository;
+        }
 
-        if (string.IsNullOrEmpty(userId))
-            return View(0);
+        public async Task<IViewComponentResult> InvokeAsync()
+        {
+            var userId = UserClaimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        var invitations = await meetingRepository.GetUserPendingInvitationsAsync(userId);
+            if (string.IsNullOrEmpty(userId))
+                return View(0);
 
-        return View(invitations.Count);
+            var invitations = await meetingRepository.GetUserPendingInvitationsAsync(userId);
+
+            return View(invitations.Count);
+        }
     }
 }

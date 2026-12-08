@@ -1,7 +1,9 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
+using Hangfire;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using MeetIQ.Application.Features.Meetings.Commands.CancelMeetingCommand;
 using MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand;
 using MeetIQ.Application.Features.Meetings.Commands.EndMeetingCommand;
@@ -10,16 +12,17 @@ using MeetIQ.Application.Features.Meetings.Commands.LeaveMeetingCommand;
 using MeetIQ.Application.Features.Meetings.Commands.StartMeetingCommand;
 using MeetIQ.Application.Features.Meetings.Queries.GetMeetingByIdQuery;
 using MeetIQ.Application.Features.Meetings.Queries.GetMeetingsQuery;
+using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
+using MeetIQ.Web.Infrastructure.Jobs;
+using MeetIQ.Infrastructure.Services;
 using MeetIQ.Web.ViewModels.Meetings;
 using MeetIQ.Application.Features.Meetings.Commands.InviteUserCommand;
 using MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationCommand;
 using MeetIQ.Application.Features.Meetings.Commands.RevokeInvitationCommand;
 using MeetIQ.Application.Features.Meetings.Queries.SearchUsersToInviteQuery;
 using MeetIQ.Application.Features.Meetings.Queries.GetUserPendingInvitationsQuery;
-using MeetIQ.Application.Features.Transcripts.Commands.TranscribeMeetingCommand;
-using MeetIQ.Application.Features.Meetings.Commands.AnalyzeMeetingCommand;
 using MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand;
 using MeetIQ.Application.Features.Meetings.Commands.PreviewAnalysisCommand;
 using MeetIQ.Application.Features.Meetings.DTOs;
@@ -33,12 +36,24 @@ namespace MeetIQ.Web.Controllers
         private readonly IMediator mediator;
         private readonly IJitsiTokenService jitsiTokenService;
         private readonly IRecordingService recordingService;
+        private readonly IBackgroundJobClient backgroundJobClient;
+        private readonly ITranscriptRepository transcriptRepository;
+        private readonly WhisperOptions whisperOptions;
 
-        public MeetingsController(IMediator mediator, IJitsiTokenService jitsiTokenService, IRecordingService recordingService)
+        public MeetingsController(
+            IMediator mediator,
+            IJitsiTokenService jitsiTokenService,
+            IRecordingService recordingService,
+            IBackgroundJobClient backgroundJobClient,
+            ITranscriptRepository transcriptRepository,
+            IOptions<WhisperOptions> whisperOptions)
         {
             this.mediator = mediator;
             this.jitsiTokenService = jitsiTokenService;
             this.recordingService = recordingService;
+            this.backgroundJobClient = backgroundJobClient;
+            this.transcriptRepository = transcriptRepository;
+            this.whisperOptions = whisperOptions.Value;
         }
 
         private string CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value!;
@@ -158,9 +173,8 @@ namespace MeetIQ.Web.Controllers
             if (meeting == null)
                 return NotFound();
 
-            // Only host or participants can upload
-            if (meeting.HostId != CurrentUserId &&
-                !meeting.Participants.Any(p => p.UserId == CurrentUserId))
+            // Only host can upload
+            if (meeting.HostId != CurrentUserId)
                 return Forbid();
 
             await recordingService.SaveAsync(meetingId, audio, ct);
@@ -309,36 +323,47 @@ namespace MeetIQ.Web.Controllers
             if (meeting.HostId != CurrentUserId)
                 return Forbid();
 
-            var result = await mediator.Send(new TranscribeMeetingCommand
+            var transcript = await transcriptRepository.GetAsync(t => t.MeetingId == meetingId);
+            if (transcript == null || string.IsNullOrEmpty(transcript.AudioFilePath))
             {
-                MeetingId = meetingId,
-                RequestedByUserId = CurrentUserId
-            });
+                TempData["Error"] = "No recording found for this meeting.";
+                return RedirectToAction(nameof(Details), new { id = meetingId });
+            }
 
-            if (result.Success)
-                TempData["Success"] = "Transcription completed successfully!";
-            else
-                TempData["Error"] = $"Transcription failed: {result.Error}";
+            if (transcript.Status == Domain.Enums.TranscriptStatus.Transcribing)
+            {
+                var staleAfter = TimeSpan.FromSeconds(whisperOptions.TimeoutSeconds) + TimeSpan.FromMinutes(2);
+                if (transcript.UpdatedAt.HasValue && DateTime.UtcNow - transcript.UpdatedAt.Value < staleAfter)
+                {
+                    TempData["Error"] = "Transcription is already in progress.";
+                    return RedirectToAction(nameof(Details), new { id = meetingId });
+                }
+            }
 
+            transcript.Status = Domain.Enums.TranscriptStatus.Transcribing;
+            transcript.UpdatedAt = DateTime.UtcNow;
+            await transcriptRepository.SaveChangesAsync();
+
+            backgroundJobClient.Enqueue<TranscribeMeetingJob>(
+                job => job.RunAsync(meetingId, CurrentUserId));
+
+            TempData["Success"] = "Transcription started. You will receive a notification when it finishes.";
             return RedirectToAction(nameof(Details), new { id = meetingId });
         }
 
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Analyze(Guid meetingId)
+        [HttpGet("Meetings/TranscriptStatus/{meetingId:guid}")]
+        public async Task<IActionResult> TranscriptStatus(Guid meetingId)
         {
-            var result = await mediator.Send(new AnalyzeMeetingCommand
-            {
-                MeetingId = meetingId,
-                RequestedByUserId = CurrentUserId
-            });
+            var meeting = await mediator.Send(new GetMeetingByIdQuery { MeetingId = meetingId });
+            if (meeting == null) return NotFound();
 
-            TempData[result.Success ? "Success" : "Error"] = result.Success
-                ? "AI analysis complete! Summary, tasks, and notes have been generated."
-                : $"Analysis failed: {result.Error}";
+            var transcript = await transcriptRepository.GetAsync(t => t.MeetingId == meetingId);
+            var status = transcript?.Status.ToString() ?? meeting.TranscriptStatus?.ToString() ?? "None";
+            var hasText = !string.IsNullOrWhiteSpace(transcript?.Text);
 
-            return RedirectToAction(nameof(Details), new { id = meetingId });
+            return Json(new { status, hasText });
         }
+
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> PreviewAnalysis(Guid meetingId)

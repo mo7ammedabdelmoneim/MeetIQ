@@ -1,7 +1,7 @@
-﻿using MediatR;
+using MediatR;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.StartMeetingCommand
@@ -42,16 +42,16 @@ namespace MeetIQ.Application.Features.Meetings.Commands.StartMeetingCommand
 
             var invitedUserIds = await meetingRepository.GetInvitedUserIdsAsync(request.MeetingId);
 
-            var notifyTasks = invitedUserIds.Select(uid =>
-                notificationService.NotifyMeetingAsync(
+            foreach (var uid in invitedUserIds)
+            {
+                await notificationService.NotifyMeetingAsync(
                     userId: uid,
                     type: NotificationType.YouWereAddedToMeeting,
                     title: "Meeting Started!",
                     message: $"\"{meeting.Title}\" is now live. Join now!",
                     meetingId: meeting.Id,
-                    actionUrl: $"/Meetings/Room/{meeting.Id}"));
-
-            await Task.WhenAll(notifyTasks);
+                    actionUrl: $"/Meetings/Room/{meeting.Id}");
+            }
 
             return true;
         }
