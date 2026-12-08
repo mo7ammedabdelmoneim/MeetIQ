@@ -313,7 +313,7 @@
 
                 const mimeType = getSupportedMimeType();
                 audioChunks = [];
-                mediaRecorder = new MediaRecorder(dest.stream, { mimeType });
+                mediaRecorder = new MediaRecorder(dest.stream, { mimeType, audioBitsPerSecond: 32000 });
                 mediaRecorder.ondataavailable = e => { if (e.data?.size > 0) audioChunks.push(e.data); };
                 mediaRecorder.onstop = () => {
                     cleanupRecordingResources();
