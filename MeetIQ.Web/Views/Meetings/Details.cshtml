@@ -1,4 +1,8 @@
-﻿@model MeetingDetailsDto
+﻿@using MeetIQ.Application.Common.Constants
+@using MeetIQ.Application.Common.Options
+@using Microsoft.Extensions.Options
+@inject IOptions<MeetingsOptions> MeetingsOptions
+@model MeetingDetailsDto
 
 @{
     ViewData["Title"] = Model.Title;
@@ -90,30 +94,15 @@
         Back to Meetings
     </a>
 
-    @if (TempData["Success"] != null)
-    {
-        <div class="flex items-center gap-3 px-4 py-3 rounded-xl
-                    bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
-            <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
-            @TempData["Success"]
-        </div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="flex items-center gap-3 px-4 py-3 rounded-xl
-                    bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-            @TempData["Error"]
-        </div>
-    }
-
     <!-- ── HEADER CARD ── -->
-    <div class="bg-surface-card border border-surface-border rounded-2xl p-6">
+    <div class="bg-surface-card border border-surface-border rounded-2xl p-6"
+         data-live-region="meeting-header"
+         data-live-topics="@LiveTopics.Meeting(Model.Id)">
         <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
                 <div class="flex items-center gap-3 flex-wrap mb-3">
                     <h2 class="text-xl font-semibold text-white truncate">@Model.Title</h2>
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full border @statusColor">
+                    <span id="meeting-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full border @statusColor">
                         @if (Model.Status == MeetingStatus.InProgress)
                         {
                             <span class="inline-flex items-center gap-1.5">
@@ -153,12 +142,18 @@
             </div>
 
             <!-- Action Buttons -->
-            <div class="flex flex-col gap-2 shrink-0">
+            <div id="meeting-actions" class="flex flex-col gap-2 shrink-0">
                 @if (Model.Status == MeetingStatus.Scheduled && isHost)
                 {
-                    <form asp-action="Start" method="post">
+                    var scheduledUtc = DateTime.SpecifyKind(Model.ScheduledAt, DateTimeKind.Utc);
+                    var windowOpenUtc = MeetingsOptions.Value.GetWindowStartUtc(scheduledUtc);
+                    <form asp-action="Start" method="post"
+                          class="js-start-meeting-form"
+                          data-window-open-utc="@windowOpenUtc.ToString("O")"
+                          data-scheduled-utc="@scheduledUtc.ToString("O")">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="meetingId" value="@Model.Id" />
+                        <input type="hidden" name="forceStartEarly" value="false" />
                         <button type="submit"
                                 class="w-full flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500
                                        text-white text-sm font-semibold rounded-xl transition-colors">
@@ -208,7 +203,9 @@
     </div>
 
     <!-- ── INFO ROW: Recording · Transcript · Summary ── -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4"
+         data-live-region="meeting-info-row"
+         data-live-topics="@LiveTopics.Meeting(Model.Id)">
 
         <!-- Recording -->
         <div class="bg-surface-card border border-surface-border rounded-xl p-4">
@@ -246,16 +243,6 @@
                         Transcribing…
                     </button>
                 }
-                else if (transcriptRunning)
-                {
-                    <div class="flex items-center gap-2 text-xs text-amber-400 mt-1">
-                        <svg class="animate-spin w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                        </svg>
-                        Transcribing…
-                    </div>
-                }
             }
             else if (Model.Status == MeetingStatus.Ended)
             {
@@ -276,14 +263,21 @@
         <!-- Transcript -->
         <div class="bg-surface-card border border-surface-border rounded-xl p-4">
             <p class="text-xs text-slate-600 uppercase tracking-wider mb-3">Transcript</p>
-            @if (transcriptDone && Model.TranscriptId.HasValue)
+            @if (!isHost)
+            {
+                <p class="text-sm text-slate-600 flex items-center gap-2">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    Host only
+                </p>
+            }
+            else if (transcriptDone && Model.TranscriptId.HasValue)
             {
                 <a href="@Url.Action("Details", "Transcripts", new { id = Model.TranscriptId })"
                    class="flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 transition-colors mb-3">
                     <i data-lucide="mic-2" class="w-4 h-4"></i>
                     View Transcript
                 </a>
-                @if (!Model.HasSummary && isHost)
+                @if (!Model.HasSummary)
                 {
                     <button type="button"
                             onclick="startAnalysis()"
@@ -303,14 +297,14 @@
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                     </svg>
-                    Whisper is working…
+                    Transcribing…
                 </div>
             }
             else if (transcriptFailed)
             {
                 <p class="text-sm text-red-400 flex items-center gap-2">
                     <i data-lucide="alert-circle" class="w-4 h-4"></i>
-                    Transcription failed
+                    @(Model.IsNoSpeech ? TranscriptionMessages.NoSpeechDetected : TranscriptionMessages.GenericFailure)
                 </p>
             }
             else if (transcriptPending)
@@ -340,7 +334,7 @@
                     View Summary
                 </a>
             }
-            else if (transcriptDone)
+            else if (!isHost || transcriptDone)
             {
                 <p class="text-sm text-slate-500 flex items-center gap-2">
                     <i data-lucide="clock" class="w-4 h-4"></i>
@@ -380,6 +374,7 @@
     </div>
 
     <!-- ── PARTICIPANTS ── -->
+    <div class="empty:hidden" data-live-region="meeting-participants" data-live-topics="@LiveTopics.Meeting(Model.Id)">
     @if (Model.Participants.Any())
     {
         <div class="bg-surface-card border border-surface-border rounded-2xl overflow-hidden">
@@ -423,6 +418,7 @@
             </div>
         </div>
     }
+    </div>
 
     @if (isHost)
     {
@@ -603,20 +599,7 @@
 
         // ── Toast ──────────────────────────────────────────────────
         function showToast(message, type = 'success') {
-            const colors = type === 'error'
-                ? 'bg-red-500/10 border-red-500/30 text-red-400'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400';
-            const toast = document.createElement('div');
-            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2
-                               px-4 py-2.5 rounded-xl border text-sm font-medium shadow-lg z-50
-                               transition-all duration-200 opacity-0 translate-y-2 ${colors}`;
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 200);
-            }, 3000);
+            window.MeetIQToast?.show(type, message);
         }
 
         // ── XSS protection ─────────────────────────────────────────
@@ -1086,7 +1069,41 @@
             if (e.target === this) closeReviewModal();
         });
 
-        @if (transcriptRunning)
+        @if (Model.Status == MeetingStatus.InProgress)
+        {
+            <text>
+            (function initMeetingEndedListener() {
+                if (typeof signalR === 'undefined') return;
+                const hub = new signalR.HubConnectionBuilder()
+                    .withUrl('/meetingHub')
+                    .withAutomaticReconnect()
+                    .build();
+
+                hub.on('MeetingEnded', () => {
+                    const badge = document.getElementById('meeting-status-badge');
+                    if (badge) {
+                        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full border text-slate-400 bg-slate-400/10 border-slate-400/20';
+                        badge.textContent = 'Ended';
+                    }
+
+                    const actions = document.getElementById('meeting-actions');
+                    if (actions) {
+                        actions.innerHTML = '';
+                    }
+
+                    if (typeof showToast === 'function') {
+                        showToast('Meeting ended.', 'info');
+                    }
+                });
+
+                hub.start()
+                    .then(() => hub.invoke('JoinMeeting', MEETING_ID))
+                    .catch(err => console.warn('MeetingHub connect failed:', err));
+            })();
+            </text>
+        }
+
+        @if (isHost && transcriptRunning)
         {
             <text>
             (function () {

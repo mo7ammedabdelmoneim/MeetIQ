@@ -1,5 +1,6 @@
 ﻿using Hangfire;
 using Hangfire.SqlServer;
+using MeetIQ.Application.Common.Options;
 using MeetIQ.Application.Features.Tasks.Services;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
@@ -122,6 +123,7 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<ISystemHealthRepository, SystemHealthRepository>();
             services.AddScoped<ITranscriptRepository, TranscriptRepository>();
             services.AddScoped<ISummaryRepository, SummaryRepository>();
+            services.AddScoped<ISeriesRepository, SeriesRepository>();
 
             // Services
             services.AddScoped<IAuthService, AuthService>();
@@ -134,11 +136,13 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<ITaskAssignmentValidator, TaskAssignmentValidator>();
             services.AddHttpClient<IAnalysisService, GroqAnalysisService>();
             services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
+            services.AddScoped<ILiveUpdateService, LiveUpdateService>();
                        
             
             // Options
             services.Configure<WhisperOptions>(configuration.GetSection("Whisper"));
             services.Configure<GroqOptions>(configuration.GetSection("Groq"));
+            services.Configure<MeetingsOptions>(configuration.GetSection(MeetingsOptions.SectionName));
 
             return services;
         }

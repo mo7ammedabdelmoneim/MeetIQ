@@ -80,7 +80,7 @@
                                     @item.Title
                                 </p>
                                 <p class="text-xs text-slate-500 mt-0.5 line-clamp-2">
-                                    @item.Message
+                                    @TranscriptionMessages.SanitizeNotificationMessage(item.Type, item.Title, item.Message)
                                 </p>
                             </div>
                             <span class="text-[11px] text-slate-600 whitespace-nowrap shrink-0 mt-0.5">

@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Features.Notifications.Commands.DeleteNotificationCommand;
 using MeetIQ.Application.Features.Notifications.Commands.MarkAllAsReadCommand;
 using MeetIQ.Application.Features.Notifications.Commands.MarkAsReadCommand;
@@ -48,6 +49,12 @@ namespace MeetIQ.Web.Controllers
                     Page = 1,
                     PageSize = 15
                 });
+
+            foreach (var item in items)
+            {
+                item.Message = TranscriptionMessages.SanitizeNotificationMessage(
+                    item.Type, item.Title, item.Message);
+            }
 
             return Json(items);
         }

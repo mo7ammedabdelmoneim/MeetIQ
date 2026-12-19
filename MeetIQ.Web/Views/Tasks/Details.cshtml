@@ -333,23 +333,7 @@
             color: #93c5fd;
         }
 
-        #status-toast {
-            transition: opacity .3s, transform .3s;
-        }
-
-            #status-toast.hide {
-                opacity: 0;
-                transform: translateY(6px);
-                pointer-events: none;
-            }
     </style>
-
-    <div id="status-toast"
-         class="hide fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3
-                bg-surface-card border border-surface-border rounded-xl shadow-xl text-sm font-medium text-white">
-        <span id="toast-icon" class="text-base"></span>
-        <span id="toast-msg"></span>
-    </div>
 
     <script>
         lucide.createIcons();
@@ -401,24 +385,13 @@
                     b.classList.toggle('cursor-pointer', !isCurrent);
                 });
 
-                showToast('✓', 'Status updated to ' + statusLabel, 'text-emerald-400');
+                window.MeetIQToast?.success('Status updated to ' + statusLabel);
             } catch {
-                showToast('✕', 'Failed to update status', 'text-red-400');
+                window.MeetIQToast?.error('Failed to update status');
                 btn.disabled = false;
             } finally {
                 spinner.classList.add('hidden');
             }
-        }
-
-        let toastTimer;
-        function showToast(icon, msg, iconCls) {
-            const toast = document.getElementById('status-toast');
-            document.getElementById('toast-icon').textContent = icon;
-            document.getElementById('toast-icon').className = 'text-base ' + iconCls;
-            document.getElementById('toast-msg').textContent = msg;
-            toast.classList.remove('hide');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('hide'), 2800);
         }
 
         // ── Delete Modal ──

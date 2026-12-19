@@ -23,15 +23,17 @@ namespace MeetIQ.Web.Controllers
 
         //  Register 
         [HttpGet]
-        public IActionResult Register()
+        public IActionResult Register(string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(RegisterDto dto)
+        public async Task<IActionResult> Register(RegisterDto dto, string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             if (!ModelState.IsValid)
                 return View(dto);
 
@@ -40,7 +42,7 @@ namespace MeetIQ.Web.Controllers
                 var command = new RegisterCommand(dto);
                 var result = await _mediator.Send(command);
 
-                return RedirectToAction("Index", "Home");
+                return RedirectAfterAuth(returnUrl);
             }
             catch (Exception ex)
             {
@@ -54,15 +56,17 @@ namespace MeetIQ.Web.Controllers
         
         //  Login 
         [HttpGet]
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Login(LoginDto dto)
+        public async Task<IActionResult> Login(LoginDto dto, string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             if (!ModelState.IsValid)
                 return View(dto);
 
@@ -71,13 +75,21 @@ namespace MeetIQ.Web.Controllers
                 var command = new LoginCommand(dto);
                 var result = await _mediator.Send(command);
 
-                return RedirectToAction("Index", "Home");
+                return RedirectAfterAuth(returnUrl);
             }
             catch (Exception ex)
             {
                 ModelState.AddModelError("", ex.Message);
                 return View(dto);
             }
+        }
+
+        private IActionResult RedirectAfterAuth(string? returnUrl)
+        {
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                return LocalRedirect(returnUrl);
+
+            return RedirectToAction("Index", "Home");
         }
 
 

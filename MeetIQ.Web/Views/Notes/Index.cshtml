@@ -63,15 +63,6 @@
     </div>
 </div>
 
-<!-- SUCCESS BANNER -->
-@if (TempData["Success"] is string msg)
-{
-    <div class="flex items-center gap-3 px-4 py-3 mb-6 bg-emerald-500/10 border border-emerald-500/25 rounded-lg text-emerald-400 text-sm">
-        <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-        @msg
-    </div>
-}
-
 <!-- NOTES GRID (AJAX target) -->
 <div id="notes-grid">
     @await Html.PartialAsync("_NotesGrid", Model)

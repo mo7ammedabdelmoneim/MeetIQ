@@ -37,8 +37,11 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
             // Meeting validation
             if (request.MeetingId.HasValue)
             {
-                var meeting = await meetingRepository.GetAsync(x => x.Id == request.MeetingId);
-                if (meeting == null)
+                var canView = await meetingRepository.CanUserViewMeetingAsync(
+                    request.MeetingId.Value,
+                    request.UserId,
+                    cancellationToken: cancellationToken);
+                if (!canView)
                     throw new NotFoundException("Meeting not found");
             }
 

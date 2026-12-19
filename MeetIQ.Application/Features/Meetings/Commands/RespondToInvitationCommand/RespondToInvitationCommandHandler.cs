@@ -1,4 +1,5 @@
 using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
@@ -11,16 +12,19 @@ namespace MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationComma
     {
         private readonly IMeetingRepository meetingRepository;
         private readonly IUserRepository userRepository;
-        private readonly INotificationService notificationService;   
+        private readonly INotificationService notificationService;
+        private readonly ILiveUpdateService liveUpdateService;
 
         public RespondToInvitationCommandHandler(
             IMeetingRepository meetingRepository,
             IUserRepository userRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
             this.userRepository = userRepository;
             this.notificationService = notificationService;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<bool> Handle(
@@ -45,6 +49,10 @@ namespace MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationComma
 
             meetingRepository.UpdateInvitation(invitation);
             await meetingRepository.SaveChangesAsync();
+
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting!.Id), meeting.Id, new[] { meeting.HostId });
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, new[] { meeting.HostId, request.UserId });
+            liveUpdateService.Queue(LiveTopics.Invitations, invitation.Id, new[] { request.UserId });
 
             // Notify 
             var accepted = request.Response == InvitationStatus.Accepted;

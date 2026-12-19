@@ -11,6 +11,7 @@ namespace MeetIQ.Application.Features.Meetings.Commands.TranscribeMeetingCommand
     public record TranscribeMeetingResult(
         bool Success,
         string? Text,
-        string? Error
+        string? Error,
+        bool IsNoSpeech = false
     );
 }

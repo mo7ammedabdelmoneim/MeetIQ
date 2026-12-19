@@ -1,4 +1,5 @@
-﻿@model MeetingDetailsDto
+﻿@using MeetIQ.Application.Common.Constants
+@model MeetingDetailsDto
 
 @{
     var isHost      = ViewBag.IsHost as bool? ?? false;
@@ -16,7 +17,9 @@
             <h3 class="text-sm font-semibold text-white">
                 Invited People
             </h3>
-            <span class="text-xs text-slate-600 font-normal">(@Model.Invitations.Count)</span>
+            <span class="text-xs text-slate-600 font-normal"
+                  data-live-region="meeting-invitations-count"
+                  data-live-topics="@LiveTopics.Meeting(Model.Id)">(@Model.Invitations.Count)</span>
         </div>
 
         @if (canInvite)
@@ -74,6 +77,7 @@
     }
 
     <!-- Invitations List -->
+    <div data-live-region="meeting-invitations-list" data-live-topics="@LiveTopics.Meeting(Model.Id)">
     @if (!Model.Invitations.Any())
     {
         <div class="flex flex-col items-center justify-center py-10 text-center px-5">
@@ -147,4 +151,5 @@
             }
         </div>
     }
+    </div>
 </div>

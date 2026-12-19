@@ -86,20 +86,6 @@
 </div>
 
 
-<!-- ══ PAST-DATE TOAST ════════════════════════════════════════════════════ -->
-<div id="calToast"
-     class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60]
-            flex items-center gap-3 px-4 py-3
-            bg-surface-card border border-red-800/60 rounded-xl shadow-2xl
-            text-sm text-red-300 opacity-0 transition-opacity duration-300 pointer-events-none">
-    <svg class="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor"
-         stroke-width="2" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 8v4m0 4h.01" />
-    </svg>
-    <span id="calToastMsg"></span>
-</div>
-
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
 
@@ -198,6 +184,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
+                locale: 'en',
                 initialView: 'dayGridMonth',
                 headerToolbar: {
                     left: 'prev,next today',
@@ -304,6 +291,18 @@
             });
 
             cal.render();
+
+            const conn = window.meetiqSignalR;
+            if (conn) {
+                let calRefetchTimer = null;
+                conn.on('LiveUpdate', (payload) => {
+                    if (payload?.topic === '@MeetIQ.Application.Common.Constants.LiveTopics.Meetings') {
+                        clearTimeout(calRefetchTimer);
+                        calRefetchTimer = setTimeout(() => cal.refetchEvents(), 300);
+                    }
+                });
+                conn.onreconnected(() => cal.refetchEvents());
+            }
         });
 
         // ── Quick-create ─────────────────────────────────────────────────────
@@ -340,16 +339,7 @@
 
         // ── Past-date toast ──────────────────────────────────────────────────
         function showToast(msg) {
-            const t = document.getElementById('calToast');
-            t.querySelector('#calToastMsg').textContent = msg;
-            t.classList.remove('hidden', 'opacity-0');
-            t.classList.add('opacity-100');
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(function () {
-                t.classList.remove('opacity-100');
-                t.classList.add('opacity-0');
-                setTimeout(() => t.classList.add('hidden'), 300);
-            }, 3000);
+            window.MeetIQToast?.warning(msg);
         }
 
         // Backdrop click closes either modal

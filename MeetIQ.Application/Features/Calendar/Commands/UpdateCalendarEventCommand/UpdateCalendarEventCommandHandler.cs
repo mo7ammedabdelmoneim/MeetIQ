@@ -8,9 +8,15 @@ namespace MeetIQ.Application.Features.Calendar.Commands.UpdateCalendarEventComma
         : IRequestHandler<UpdateCalendarEventCommand, Unit>
     {
         private readonly ICalendarEventRepository _repo;
+        private readonly IMeetingRepository _meetingRepo;
 
-        public UpdateCalendarEventCommandHandler(ICalendarEventRepository repo)
-            => _repo = repo;
+        public UpdateCalendarEventCommandHandler(
+            ICalendarEventRepository repo,
+            IMeetingRepository meetingRepo)
+        {
+            _repo = repo;
+            _meetingRepo = meetingRepo;
+        }
 
         public async Task<Unit> Handle(
             UpdateCalendarEventCommand request,
@@ -21,6 +27,16 @@ namespace MeetIQ.Application.Features.Calendar.Commands.UpdateCalendarEventComma
 
             if (ev is null)
                 throw new NotFoundException("Calendar event not found or access denied.");
+
+            if (request.MeetingId.HasValue && request.MeetingId != ev.MeetingId)
+            {
+                var canView = await _meetingRepo.CanUserViewMeetingAsync(
+                    request.MeetingId.Value,
+                    request.OwnerId,
+                    cancellationToken: cancellationToken);
+                if (!canView)
+                    throw new NotFoundException("Meeting not found");
+            }
 
             ev.Title = request.Title;
             ev.Description = request.Description;

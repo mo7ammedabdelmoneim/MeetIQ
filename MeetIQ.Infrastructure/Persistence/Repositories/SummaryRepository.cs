@@ -47,8 +47,12 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
 
         public async Task<List<SummaryListItemDto>> GetUserSummariesAsync(string userId)
         {
-            var items = await db.Query("MeetingSummaries as s")
-                .Join("Meetings as m", "m.Id", "s.MeetingId")
+            var query = db.Query("MeetingSummaries as s")
+                .Join("Meetings as m", "m.Id", "s.MeetingId");
+
+            MeetingRepository.ApplyMeetingViewerFilter(query, db, userId);
+
+            var items = await query
                 .Select(
                     "s.Id",
                     "s.MeetingId",
@@ -58,7 +62,6 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                     "s.UpdatedAt",
                     "m.Title as MeetingTitle"
                 )
-                .Where("m.HostId", userId)
                 .OrderByDesc("s.GeneratedAt")
                 .GetAsync<SummaryListItemDto>();
 

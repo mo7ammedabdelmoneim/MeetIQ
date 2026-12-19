@@ -262,7 +262,7 @@
 
                 const tabAudioTracks = displayStream.getAudioTracks();
                 if (!tabAudioTracks.length) {
-                    alert('No tab audio found.\n\nIn the browser picker:\n1. Choose "This Tab"\n2. Enable "Share tab audio"');
+                    window.MeetIQToast?.warning('No tab audio found. Choose "This Tab" and enable "Share tab audio".', { duration: 6000 });
                     cleanupRecordingResources();
                     return;
                 }
@@ -329,7 +329,7 @@
                 cleanupRecordingResources();
                 if (err.name === 'NotAllowedError') return;
                 console.error('Recording error:', err);
-                alert('Could not start recording: ' + err.message);
+                window.MeetIQToast?.error('Could not start recording: ' + err.message);
             }
         }
 

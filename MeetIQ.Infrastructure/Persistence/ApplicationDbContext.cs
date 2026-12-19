@@ -23,6 +23,9 @@ namespace MeetIQ.Infrastructure.Persistence
         public DbSet<Tag> Tags { get; set; }
         public DbSet<TaskItem>  TaskItems { get; set; }
         public DbSet<Notification>  Notifications { get; set; }
+        public DbSet<MeetingSeries> MeetingSeries { get; set; }
+        public DbSet<SeriesMember> SeriesMembers { get; set; }
+        public DbSet<SeriesInvitation> SeriesInvitations { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder builder)
@@ -37,6 +40,9 @@ namespace MeetIQ.Infrastructure.Persistence
             builder.ApplyConfiguration(new NotificationConfiguration());
             builder.ApplyConfiguration(new MeetingInvitationConfiguration());
             builder.ApplyConfiguration(new TaskItemConfiguration());
+            builder.ApplyConfiguration(new MeetingSeriesConfiguration());
+            builder.ApplyConfiguration(new SeriesMemberConfiguration());
+            builder.ApplyConfiguration(new SeriesInvitationConfiguration());
         }
     }
 }

@@ -16,6 +16,9 @@ namespace MeetIQ.Domain.Entities
         public string HostId { get; set; } = string.Empty;
         public ApplicationUser Host { get; set; } = null!;
 
+        public Guid? SeriesId { get; set; }
+        public MeetingSeries? Series { get; set; }
+
         // Back-link to calendar entry
         public CalendarEvent? CalendarEvent { get; set; }
 

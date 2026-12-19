@@ -19,6 +19,7 @@
 //}
 
 using System.ComponentModel.DataAnnotations;
+using MeetIQ.Application.Features.Series.DTOs;
 
 namespace MeetIQ.Web.ViewModels.Meetings
 {
@@ -32,5 +33,10 @@ namespace MeetIQ.Web.ViewModels.Meetings
         [Required(ErrorMessage = "Scheduled date is required")]
         [Display(Name = "Scheduled At")]
         public DateTime ScheduledAt { get; set; } = DateTime.Now.AddHours(1);
+
+        [Display(Name = "Series")]
+        public Guid? SeriesId { get; set; }
+
+        public List<SeriesListItemDto> AvailableSeries { get; set; } = new();
     }
 }

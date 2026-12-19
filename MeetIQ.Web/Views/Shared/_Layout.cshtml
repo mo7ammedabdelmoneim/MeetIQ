@@ -50,8 +50,50 @@
 
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="~/js/meetiq-toast.js" asp-append-version="true"></script>
+    <script src="~/js/meetiq-start-meeting.js" asp-append-version="true"></script>
 
     <style>
+        .meetiq-swal-toast {
+            border-radius: 12px !important;
+            padding: 12px 14px !important;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+            font-family: 'DM Sans', sans-serif !important;
+        }
+        .meetiq-swal-toast-title {
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            line-height: 1.45 !important;
+            color: #f1f5f9 !important;
+        }
+        .meetiq-swal-toast-close {
+            color: #64748b !important;
+        }
+        .meetiq-swal-toast-close:hover {
+            color: #cbd5e1 !important;
+        }
+        .meetiq-swal-modal {
+            border: 1px solid #1f2637 !important;
+            border-radius: 16px !important;
+            font-family: 'DM Sans', sans-serif !important;
+        }
+        .meetiq-swal-modal-title {
+            font-size: 18px !important;
+            font-weight: 600 !important;
+            color: #f1f5f9 !important;
+        }
+        .meetiq-swal-modal-text {
+            font-size: 13px !important;
+            color: #94a3b8 !important;
+        }
+        .meetiq-swal-btn-confirm,
+        .meetiq-swal-btn-cancel {
+            border-radius: 10px !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            padding: 9px 16px !important;
+        }
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #1f2637; border-radius: 99px; }
@@ -208,10 +250,17 @@
                     Meetings
                 </a>
 
+                <a href="/Series" class="@NavClass("/series")">
+                    <i data-lucide="layers" class="@IconClass("/series")"></i>
+                    Series
+                </a>
+
                 <a href="/Meetings/MyInvitations" class="@NavClass("/meetings/myinvitations")">
                     <i data-lucide="mail" class="@IconClass("/meetings/myinvitations")"></i>
                     Invitations
-                    @await Component.InvokeAsync("InvitationsCount")
+                    <span class="ml-auto empty:hidden"
+                          data-live-region="nav-invitations-badge"
+                          data-live-topics="@MeetIQ.Application.Common.Constants.LiveTopics.Invitations">@await Component.InvokeAsync("InvitationsCount")</span>
                 </a>
 
                 <a href="/Notes" class="@NavClass("/notes")">
@@ -400,6 +449,7 @@
                     .withAutomaticReconnect([0, 2000, 5000, 10000])
                     .configureLogging(signalR.LogLevel.Warning)
                     .build();
+                window.meetiqSignalR = connection;
 
                 const toastContainer = document.createElement('div');
                 toastContainer.id = 'toast-container';
@@ -423,12 +473,18 @@
                     5: 'video-off',
                     10: 'user-plus',
                     11: 'users',
+                    20: 'mic-2',
+                    21: 'sparkles',
+                    22: 'check-square',
                     30: 'check-square',
                     31: 'clock',
                     32: 'alert-triangle',
                     33: 'refresh-cw',
                     40: 'notebook-pen',
                     50: 'flag',
+                    51: 'alert-triangle',
+                    60: 'layers',
+                    61: 'layers',
                 };
 
                 const colorMap = {
@@ -449,7 +505,35 @@
                     return colorMap.default;
                 }
 
+                const TOASTED_KEY = 'meetiq_toasted_notif_ids';
+
+                function getToastedIds() {
+                    try {
+                        const raw = sessionStorage.getItem(TOASTED_KEY);
+                        return raw ? JSON.parse(raw) : null;
+                    } catch {
+                        return null;
+                    }
+                }
+
+                function markToasted(id) {
+                    if (!id) return;
+                    try {
+                        const ids = getToastedIds() ?? [];
+                        if (!ids.includes(id)) {
+                            ids.push(id);
+                            if (ids.length > 50) ids.splice(0, ids.length - 50);
+                            sessionStorage.setItem(TOASTED_KEY, JSON.stringify(ids));
+                        }
+                    } catch { }
+                }
+
                 function showToast(notification) {
+                    if (notification?.id) {
+                        const seen = getToastedIds();
+                        if (seen && seen.includes(notification.id)) return;
+                        markToasted(notification.id);
+                    }
                     const color = getColor(notification.type);
                     const icon  = iconMap[notification.type] ?? 'bell';
                     const toast = document.createElement('div');
@@ -528,6 +612,32 @@
                 connection.on("UpdateUnreadCount",   updateBadge);
                 connection.start().catch(err => console.warn("[SignalR] Connection failed:", err));
 
+                // Catch up on unread notifications that arrived while navigating between pages
+                (async function catchUpUnreadToasts() {
+                    try {
+                        const res = await fetch('/Notifications/Panel', {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (!res.ok || res.redirected) return;
+                        const items = await res.json();
+                        if (!Array.isArray(items)) return;
+
+                        const seen = getToastedIds();
+                        if (seen === null) {
+                            // First page load in this tab: seed existing IDs without re-toasting old history
+                            try {
+                                sessionStorage.setItem(TOASTED_KEY, JSON.stringify(items.map(n => n.id).slice(0, 50)));
+                            } catch { }
+                            return;
+                        }
+
+                        items
+                            .filter(n => !n.isRead && n.id && !seen.includes(n.id))
+                            .reverse()
+                            .forEach(n => showToast(n));
+                    } catch { }
+                })();
+
                 const style = document.createElement('style');
                 style.textContent = `
                     @@keyframes slideIn {
@@ -542,6 +652,23 @@
                 document.head.appendChild(style);
             })();
         </script>
+        <script src="~/js/meetiq-live.js" asp-append-version="true"></script>
     }
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const tempMessages = [
+                { type: 'success', text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Success"]?.ToString())) },
+                { type: 'error',   text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Error"]?.ToString())) },
+                { type: 'warning', text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Warning"]?.ToString())) },
+                { type: 'info',    text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Info"]?.ToString())) }
+            ];
+            tempMessages.forEach(function (item) {
+                if (item.text && window.MeetIQToast) {
+                    window.MeetIQToast.show(item.type, item.text);
+                }
+            });
+        });
+    </script>
 </body>
 </html>

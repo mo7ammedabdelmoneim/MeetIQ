@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MeetIQ.Application.Features.Summaries.Queries.GetSummariesQuery;
 using MeetIQ.Application.Features.Summaries.Queries.GetSummaryByIdQuery;
+using MeetIQ.Application.Interfaces.Repositories;
 
 namespace MeetIQ.Web.Controllers
 {
@@ -11,7 +12,12 @@ namespace MeetIQ.Web.Controllers
     public class SummariesController : Controller
     {
         private readonly IMediator mediator;
-        public SummariesController(IMediator mediator) => this.mediator = mediator;
+        private readonly IMeetingRepository meetingRepository;
+        public SummariesController(IMediator mediator, IMeetingRepository meetingRepository)
+        {
+            this.mediator = mediator;
+            this.meetingRepository = meetingRepository;
+        }
         private string CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value!;
 
         [HttpGet]
@@ -28,8 +34,7 @@ namespace MeetIQ.Web.Controllers
             ViewData["Title"] = "AI Summary";
             var summary = await mediator.Send(new GetSummaryByIdQuery { SummaryId = id });
             if (summary == null) return NotFound();
-            if (summary.HostId != CurrentUserId &&
-                !summary.ParticipantIds.Contains(CurrentUserId))
+            if (!await meetingRepository.CanUserViewMeetingAsync(summary.MeetingId, CurrentUserId))
                 return Forbid();
             return View(summary);
         }

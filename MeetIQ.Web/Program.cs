@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hangfire;
 using MeetIQ.Application.Common.Options;
 using MeetIQ.Application.DependencyInjection;
@@ -8,6 +9,7 @@ using MeetIQ.Web.Infrastructure.Jobs;
 using MeetIQ.Infrastructure.Services;
 using MeetIQ.Infrastructure.SignalR;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
 using MeetIQ.Web.Infrastructure;
 
 namespace MeetIQ.Web
@@ -16,6 +18,10 @@ namespace MeetIQ.Web
     {
         public static async Task Main(string[] args)
         {
+            var defaultCulture = CultureInfo.GetCultureInfo("en-US");
+            CultureInfo.DefaultThreadCurrentCulture = defaultCulture;
+            CultureInfo.DefaultThreadCurrentUICulture = defaultCulture;
+
             var builder = WebApplication.CreateBuilder(args);
 
             // Services 
@@ -42,6 +48,8 @@ namespace MeetIQ.Web
             builder.Services.AddScoped<TaskOverdueJob>();
             builder.Services.AddScoped<MeetingStartingSoonJob>();
             builder.Services.AddScoped<TranscribeMeetingJob>();
+            builder.Services.AddScoped<AutoEndEmptyMeetingsJob>();
+            builder.Services.AddScoped<AutoCancelMissedMeetingsJob>();
 
             // Build 
             var app = builder.Build();
@@ -70,8 +78,17 @@ namespace MeetIQ.Web
                 ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
             });
 
+            var localizationOptions = new RequestLocalizationOptions
+            {
+                DefaultRequestCulture = new RequestCulture(defaultCulture),
+                SupportedCultures = [defaultCulture],
+                SupportedUICultures = [defaultCulture]
+            };
+            localizationOptions.RequestCultureProviders.Clear();
+
             app.UseHttpsRedirection();
             app.UseStaticFiles();
+            app.UseRequestLocalization(localizationOptions);
             app.UseRouting();
             app.UseAuthentication();
             app.UseAuthorization();
@@ -105,6 +122,18 @@ namespace MeetIQ.Web
                     recurringJobId: "meeting-starting-soon",
                     methodCall: job => job.RunAsync(),
                     cronExpression: "*/15 * * * *"
+                );
+
+                recurringJobManager.AddOrUpdate<AutoEndEmptyMeetingsJob>(
+                    recurringJobId: "auto-end-empty-meetings",
+                    methodCall: job => job.RunAsync(),
+                    cronExpression: "* * * * *"
+                );
+
+                recurringJobManager.AddOrUpdate<AutoCancelMissedMeetingsJob>(
+                    recurringJobId: "auto-cancel-missed-meetings",
+                    methodCall: job => job.RunAsync(),
+                    cronExpression: "*/5 * * * *"
                 );
             }
 

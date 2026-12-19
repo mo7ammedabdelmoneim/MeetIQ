@@ -1,6 +1,8 @@
 ﻿using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
 
@@ -10,13 +12,19 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand
     {
         private readonly IMeetingRepository meetingRepository;
         private readonly IUserRepository userRepository;
+        private readonly ISeriesRepository seriesRepository;
+        private readonly ILiveUpdateService liveUpdateService;
 
         public CreateMeetingCommandHandler(
             IMeetingRepository meetingRepository,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            ISeriesRepository seriesRepository,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
             this.userRepository = userRepository;
+            this.seriesRepository = seriesRepository;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<Guid> Handle(
@@ -26,6 +34,17 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand
             var host = await userRepository.GetAsync(x => x.Id == request.HostId);
             if (host == null)
                 throw new NotFoundException("Host user not found");
+
+            if (request.SeriesId.HasValue)
+            {
+                var series = await seriesRepository.GetAsync(s => s.Id == request.SeriesId.Value);
+                if (series == null)
+                    throw new NotFoundException("Series not found");
+
+                var isMember = await seriesRepository.IsMemberAsync(request.SeriesId.Value, request.HostId);
+                if (!isMember)
+                    throw new UnauthorizedException("You must be a member of the series to create a meeting in it");
+            }
 
             // Generate a unique Jitsi room id: slugified title + short guid
             var slug = new string(request.Title
@@ -44,11 +63,21 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand
                 ScheduledAt = request.ScheduledAt,
                 Status = MeetingStatus.Scheduled,
                 HostId = request.HostId,
+                SeriesId = request.SeriesId,
                 CreatedAt = DateTime.UtcNow
             };
 
             await meetingRepository.AddAsync(meeting);
             await meetingRepository.SaveChangesAsync();
+
+            if (request.SeriesId.HasValue)
+            {
+                var memberIds = await seriesRepository.GetMemberIdsAsync(request.SeriesId.Value);
+                liveUpdateService.Queue(LiveTopics.Series(request.SeriesId.Value), request.SeriesId.Value, memberIds);
+            }
+
+            var viewerIds = await meetingRepository.GetMeetingViewerUserIdsAsync(meeting.Id, cancellationToken);
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, viewerIds);
 
             return meeting.Id;
         }

@@ -21,6 +21,7 @@ namespace MeetIQ.Application.Features.Meetings.DTOs
         public bool HasTranscript { get; set; }
         public Guid? TranscriptId { get; set; }
         public TranscriptStatus? TranscriptStatus { get; set; }
+        public bool IsNoSpeech { get; set; }
 
         // Summary
         public bool HasSummary { get; set; }

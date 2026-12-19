@@ -24,14 +24,15 @@ namespace MeetIQ.Application.Features.Calendar.Commands.CreateCalendarEventComma
             CancellationToken cancellationToken)
         {
            
-        if (request.MeetingId.HasValue)
+            if (request.MeetingId.HasValue)
             {
-                var meeting = await _meetingRepo.GetAsync(
-                    m => m.Id == request.MeetingId && m.HostId == request.OwnerId);
- 
-                if (meeting is null)
-                    throw new NotFoundException("Meeting not found or access denied.");
-             }
+                var canView = await _meetingRepo.CanUserViewMeetingAsync(
+                    request.MeetingId.Value,
+                    request.OwnerId,
+                    cancellationToken: cancellationToken);
+                if (!canView)
+                    throw new NotFoundException("Meeting not found");
+            }
 
             var ev = new CalendarEvent
             {

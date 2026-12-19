@@ -1,4 +1,5 @@
 using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Meetings.Hubs;
 using MeetIQ.Application.Interfaces.Repositories;
@@ -13,12 +14,18 @@ namespace MeetIQ.Application.Features.Meetings.Commands.EndMeetingCommand
         private readonly IMeetingRepository meetingRepository;
         private readonly INotificationService notificationService;
         private readonly IHubContext<MeetingHub> hubContext;
+        private readonly ILiveUpdateService liveUpdateService;
 
-        public EndMeetingCommandHandler(IMeetingRepository meetingRepository, INotificationService notificationService, IHubContext<MeetingHub> hubContext)
+        public EndMeetingCommandHandler(
+            IMeetingRepository meetingRepository,
+            INotificationService notificationService,
+            IHubContext<MeetingHub> hubContext,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
             this.notificationService = notificationService;
             this.hubContext = hubContext;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<bool> Handle(
@@ -36,6 +43,17 @@ namespace MeetIQ.Application.Features.Meetings.Commands.EndMeetingCommand
             if (meeting.Status != MeetingStatus.InProgress)
                 throw new BadRequestException("Only in-progress meetings can be ended");
 
+            if (request.AutoEndCutoffUtc.HasValue)
+            {
+                var canAutoEnd = await meetingRepository.IsMeetingIdleForAutoEndAsync(
+                    request.MeetingId,
+                    request.AutoEndCutoffUtc.Value,
+                    cancellationToken);
+
+                if (!canAutoEnd)
+                    return false;
+            }
+
             var endedAt = DateTime.UtcNow;
             meeting.Status = MeetingStatus.Ended;
             meeting.EndedAt = endedAt;
@@ -46,13 +64,17 @@ namespace MeetIQ.Application.Features.Meetings.Commands.EndMeetingCommand
 
             await meetingRepository.SaveChangesAsync();
 
+            var audienceIds = await meetingRepository.GetMeetingViewerUserIdsAsync(meeting.Id, cancellationToken);
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting.Id), meeting.Id, audienceIds);
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, audienceIds);
+
             await hubContext.Clients
                     .Group($"meeting-{meeting.Id}")
                     .SendAsync("MeetingEnded");
 
-            var invitedUserIds = await meetingRepository.GetInvitedUserIdsAsync(request.MeetingId);
+            var recipientIds = await meetingRepository.GetNotificationRecipientIdsAsync(request.MeetingId);
 
-            foreach (var uid in invitedUserIds)
+            foreach (var uid in recipientIds)
             {
                 await notificationService.NotifyMeetingAsync(
                     userId: uid,

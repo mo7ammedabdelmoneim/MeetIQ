@@ -1,0 +1,54 @@
+@model CreateSeriesViewModel
+
+@{
+    ViewData["Title"] = "New Series";
+}
+
+<div class="max-w-xl mx-auto">
+    <div class="mb-8">
+        <div class="flex items-center gap-3 mb-2">
+            <div class="w-9 h-9 rounded-xl bg-surface-card border border-surface-border flex items-center justify-center">
+                <i data-lucide="layers" class="w-4 h-4 text-brand-400"></i>
+            </div>
+            <h2 class="text-xl font-semibold text-white">Create a Meeting Series</h2>
+        </div>
+        <p class="text-slate-500 text-sm ml-12">Organize recurring meetings and invite team members.</p>
+    </div>
+
+    <div class="bg-surface-card border border-surface-border rounded-2xl p-6">
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="mb-6">
+                <label asp-for="Name" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                    Series Name
+                </label>
+                <input asp-for="Name"
+                       placeholder="e.g. Weekly Engineering Sync"
+                       maxlength="100"
+                       class="w-full bg-surface border border-surface-border rounded-xl px-4 py-3 text-sm text-slate-300
+                              placeholder-slate-600 focus:outline-none focus:border-brand-600 focus:ring-1
+                              focus:ring-brand-600/30 transition-colors" />
+                <span asp-validation-for="Name" class="text-xs text-red-400 mt-1 block"></span>
+            </div>
+
+            <div class="flex items-center justify-between pt-4 border-t border-surface-border">
+                <a asp-action="Index"
+                   class="text-sm text-slate-500 hover:text-slate-300 transition-colors flex items-center gap-2">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    Back
+                </a>
+                <button type="submit"
+                        class="flex items-center gap-2 px-5 py-2.5 bg-brand-600 hover:bg-brand-500
+                               text-white text-sm font-semibold rounded-xl transition-colors shadow-glow">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    Create Series
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

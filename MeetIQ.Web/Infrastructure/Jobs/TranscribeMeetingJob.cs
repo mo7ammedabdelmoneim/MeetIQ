@@ -1,6 +1,6 @@
-using System.Text.RegularExpressions;
 using Hangfire;
 using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Features.Meetings.Commands.TranscribeMeetingCommand;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
@@ -13,17 +13,20 @@ namespace MeetIQ.Web.Infrastructure.Jobs
         private readonly IMediator mediator;
         private readonly ITranscriptRepository transcriptRepository;
         private readonly INotificationService notificationService;
+        private readonly ILiveUpdateService liveUpdateService;
         private readonly ILogger<TranscribeMeetingJob> logger;
 
         public TranscribeMeetingJob(
             IMediator mediator,
             ITranscriptRepository transcriptRepository,
             INotificationService notificationService,
+            ILiveUpdateService liveUpdateService,
             ILogger<TranscribeMeetingJob> logger)
         {
             this.mediator = mediator;
             this.transcriptRepository = transcriptRepository;
             this.notificationService = notificationService;
+            this.liveUpdateService = liveUpdateService;
             this.logger = logger;
         }
 
@@ -35,11 +38,12 @@ namespace MeetIQ.Web.Infrastructure.Jobs
             try
             {
                 var transcript = await transcriptRepository.GetAsync(t => t.MeetingId == meetingId);
-                if (transcript is not null)
+                if (transcript is not null && string.IsNullOrWhiteSpace(transcript.Text))
                 {
                     transcript.Status = TranscriptStatus.Transcribing;
                     transcript.UpdatedAt = DateTime.UtcNow;
                     await transcriptRepository.SaveChangesAsync();
+                    await liveUpdateService.PublishAsync(LiveTopics.Meeting(meetingId), meetingId, new[] { requestedByUserId });
                 }
 
                 var result = await mediator.Send(new TranscribeMeetingCommand
@@ -71,36 +75,65 @@ namespace MeetIQ.Web.Infrastructure.Jobs
                     return;
                 }
 
-                await MarkTranscriptFailedAsync(meetingId);
+                if (result.IsNoSpeech)
+                {
+                    await NotifyFailureAsync(
+                        requestedByUserId,
+                        meetingId,
+                        TranscriptionMessages.NoSpeechNotificationTitle,
+                        TranscriptionMessages.NoSpeechDetected);
+                    return;
+                }
 
-                var failureMessage = BuildFailureMessage(result.Error);
-                await NotifyFailureAsync(requestedByUserId, meetingId, failureMessage);
+                await MarkTranscriptFailedAsync(meetingId, requestedByUserId);
+
+                await NotifyFailureAsync(
+                    requestedByUserId,
+                    meetingId,
+                    TranscriptionMessages.FailureNotificationTitle,
+                    TranscriptionMessages.GenericFailure);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "[TranscribeMeetingJob] Unhandled error transcribing meeting {MeetingId}", meetingId);
 
-                await MarkTranscriptFailedAsync(meetingId);
+                await MarkTranscriptFailedAsync(meetingId, requestedByUserId);
 
                 await NotifyFailureAsync(
                     requestedByUserId,
                     meetingId,
-                    "Transcription failed due to an unexpected error. Please try again.");
+                    TranscriptionMessages.FailureNotificationTitle,
+                    TranscriptionMessages.GenericFailure);
             }
         }
 
-        private async Task MarkTranscriptFailedAsync(Guid meetingId)
+        private async Task MarkTranscriptFailedAsync(Guid meetingId, string hostId)
         {
             try
             {
                 var transcript = await transcriptRepository.GetAsync(t => t.MeetingId == meetingId);
-                if (transcript is not null &&
-                    transcript.Status != TranscriptStatus.Completed &&
+                if (transcript is null) return;
+
+                if (!string.IsNullOrWhiteSpace(transcript.Text))
+                {
+                    if (transcript.Status == TranscriptStatus.Transcribing)
+                    {
+                        transcript.Status = TranscriptStatus.Completed;
+                        transcript.UpdatedAt = DateTime.UtcNow;
+                        await transcriptRepository.SaveChangesAsync();
+                        await liveUpdateService.PublishAsync(LiveTopics.Meeting(meetingId), meetingId, new[] { hostId });
+                    }
+                    return;
+                }
+
+                if (transcript.Status != TranscriptStatus.Completed &&
                     transcript.Status != TranscriptStatus.Failed)
                 {
+                    transcript.Text = null;
                     transcript.Status = TranscriptStatus.Failed;
                     transcript.UpdatedAt = DateTime.UtcNow;
                     await transcriptRepository.SaveChangesAsync();
+                    await liveUpdateService.PublishAsync(LiveTopics.Meeting(meetingId), meetingId, new[] { hostId });
                 }
             }
             catch (Exception ex)
@@ -109,14 +142,14 @@ namespace MeetIQ.Web.Infrastructure.Jobs
             }
         }
 
-        private async Task NotifyFailureAsync(string userId, Guid meetingId, string message)
+        private async Task NotifyFailureAsync(string userId, Guid meetingId, string title, string message)
         {
             try
             {
                 await notificationService.NotifyAsync(
                     userId: userId,
                     type: NotificationType.SystemAlert,
-                    title: "Transcription Failed",
+                    title: title,
                     message: message,
                     actionUrl: $"/Meetings/Details/{meetingId}",
                     referenceId: meetingId,
@@ -127,21 +160,6 @@ namespace MeetIQ.Web.Infrastructure.Jobs
             {
                 logger.LogError(ex, "[TranscribeMeetingJob] Failed to send failure notification for meeting {MeetingId}", meetingId);
             }
-        }
-
-        private static string BuildFailureMessage(string? rawError)
-        {
-            const string prefix = "Transcription failed: ";
-            const int maxLength = 200;
-
-            if (string.IsNullOrWhiteSpace(rawError))
-                return $"{prefix}Unknown error";
-
-            var singleLine = rawError.Replace('\r', ' ').Replace('\n', ' ').Trim();
-            singleLine = Regex.Replace(singleLine, @"[A-Za-z]:\\[^\s""']+|(?<!\w)/(?:[^\s/""']+/)*[^\s/""']+", "[path]");
-
-            var full = $"{prefix}{singleLine}";
-            return full.Length <= maxLength ? full : full[..(maxLength - 3)] + "...";
         }
     }
 }

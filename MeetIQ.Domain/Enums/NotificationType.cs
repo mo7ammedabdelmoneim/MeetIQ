@@ -36,5 +36,9 @@
         // Admin
         FeedbackReceived = 50,
         SystemAlert = 51,
+
+        // Series
+        SeriesInvitation = 60,
+        SeriesInvitationResponse = 61,
     }
 }

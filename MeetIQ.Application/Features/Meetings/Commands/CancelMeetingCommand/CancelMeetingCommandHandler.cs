@@ -1,4 +1,5 @@
 using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
@@ -10,11 +11,16 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CancelMeetingCommand
     {
         private readonly IMeetingRepository meetingRepository;
         private readonly INotificationService notificationService;
+        private readonly ILiveUpdateService liveUpdateService;
 
-        public CancelMeetingCommandHandler(IMeetingRepository meetingRepository, INotificationService notificationService)
+        public CancelMeetingCommandHandler(
+            IMeetingRepository meetingRepository,
+            INotificationService notificationService,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
             this.notificationService = notificationService;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<bool> Handle(
@@ -29,23 +35,47 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CancelMeetingCommand
             if (meeting.HostId != request.UserId)
                 throw new UnauthorizedException("Only the host can cancel the meeting");
 
-            if (meeting.Status == MeetingStatus.Ended || meeting.Status == MeetingStatus.Cancelled)
-                throw new BadRequestException("Meeting is already ended or cancelled");
+            if (request.IsAutoCancelMissed)
+            {
+                if (meeting.Status != MeetingStatus.Scheduled)
+                    return false;
+            }
+            else
+            {
+                if (meeting.Status == MeetingStatus.Ended || meeting.Status == MeetingStatus.Cancelled)
+                    throw new BadRequestException("Meeting is already ended or cancelled");
+            }
 
             meeting.Status = MeetingStatus.Cancelled;
 
             meetingRepository.Update(meeting);
             await meetingRepository.SaveChangesAsync();
 
-            var invitedUserIds = await meetingRepository.GetInvitedUserIdsAsync(request.MeetingId);
+            var audienceIds = await meetingRepository.GetMeetingViewerUserIdsAsync(meeting.Id, cancellationToken);
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting.Id), meeting.Id, audienceIds);
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, audienceIds);
 
-            foreach (var uid in invitedUserIds)
+            var notificationRecipientIds = await meetingRepository.GetNotificationRecipientIdsAsync(request.MeetingId);
+
+            var recipientIds = request.IsAutoCancelMissed
+                ? notificationRecipientIds.Append(meeting.HostId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct()
+                : notificationRecipientIds;
+
+            var title = request.IsAutoCancelMissed
+                ? "Missed meeting cancelled"
+                : "Meeting Cancelled";
+
+            var message = request.IsAutoCancelMissed
+                ? $"{meeting.Title} was cancelled because it was not started."
+                : $"\"{meeting.Title}\" has been cancelled";
+
+            foreach (var uid in recipientIds)
             {
                 await notificationService.NotifyMeetingAsync(
                     userId: uid,
                     type: NotificationType.MeetingCancelled,
-                    title: "Meeting Cancelled",
-                    message: $"\"{meeting.Title}\" has been cancelled",
+                    title: title,
+                    message: message,
                     meetingId: meeting.Id,
                     actionUrl: "/Meetings");
             }

@@ -45,7 +45,7 @@
         if (diffHr < 24) return `${diffHr}h ago`;
         const diffDay = Math.floor(diffHr / 24);
         if (diffDay < 7) return `${diffDay}d ago`;
-        return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        return date.toLocaleDateString('en-US', { month: "short", day: "numeric" });
     }
 
     function getCsrfToken() {
