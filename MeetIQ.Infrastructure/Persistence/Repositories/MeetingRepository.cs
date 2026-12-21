@@ -371,16 +371,6 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
             context.Set<MeetingInvitation>().Remove(invitation);
         }
 
-        public async Task<List<string>> GetInvitedUserIdsAsync(Guid meetingId)
-        {
-            var items = await db.Query("MeetingInvitations")
-                .Where("MeetingId", meetingId)
-                .Select("InvitedUserId")
-                .GetAsync<string>();
-
-            return items.ToList();
-        }
-
         public async Task<List<string>> GetNotificationRecipientIdsAsync(Guid meetingId)
         {
             var invitedUserIds = await db.Query("MeetingInvitations")

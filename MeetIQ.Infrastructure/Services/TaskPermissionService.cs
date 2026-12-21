@@ -13,42 +13,6 @@ namespace MeetIQ.Infrastructure.Services
             this.db = db;
         }
 
-        public async Task<bool> CanViewAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
-        {
-            var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
-            return ctx is not null && TaskPermissionRules.CanView(ctx);
-        }
-
-        public async Task<bool> CanEditAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
-        {
-            var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
-            return ctx is not null && TaskPermissionRules.CanEdit(ctx);
-        }
-
-        public async Task<bool> CanDeleteAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
-        {
-            var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
-            return ctx is not null && TaskPermissionRules.CanDelete(ctx);
-        }
-
-        public async Task<bool> CanChangeStatusAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
-        {
-            var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
-            return ctx is not null && TaskPermissionRules.CanChangeStatus(ctx);
-        }
-
-        public async Task<bool> CanReleaseAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
-        {
-            var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
-            return ctx is not null && TaskPermissionRules.CanRelease(ctx);
-        }
-
-        public async Task<bool> CanClaimAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
-        {
-            var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
-            return ctx is not null && TaskPermissionRules.CanClaim(ctx);
-        }
-
         public async Task<TaskPermissions?> GetPermissionsAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
         {
             var ctx = await LoadContextAsync(requesterId, taskId, cancellationToken);
@@ -57,16 +21,6 @@ namespace MeetIQ.Infrastructure.Services
 
         public Task<TaskPermissionContext?> GetContextAsync(string requesterId, Guid taskId, CancellationToken cancellationToken = default)
             => LoadContextAsync(requesterId, taskId, cancellationToken);
-
-        public async Task<bool> CanAssignToAsync(
-            string requesterId,
-            Guid? meetingId,
-            string? assigneeId,
-            CancellationToken cancellationToken = default)
-        {
-            var (allowed, _) = await CheckAssignToAsync(requesterId, meetingId, assigneeId, cancellationToken);
-            return allowed;
-        }
 
         public async Task<(bool Allowed, string? DenialReason)> CheckAssignToAsync(
             string requesterId,

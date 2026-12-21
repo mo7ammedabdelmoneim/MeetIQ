@@ -111,12 +111,5 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                 PageSize = query.PageSize
             };
         }
-
-        public async Task<int> GetOpenFeedbacksCount()
-        {
-            return await db.Query("FeedbackReports")
-                .Where("Status", (int)Domain.Enums.FeedbackStatus.Open)
-                .CountAsync<int>();
-        }
     }
 }

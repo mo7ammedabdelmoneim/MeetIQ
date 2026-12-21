@@ -32,7 +32,6 @@ namespace MeetIQ.Application.Interfaces.Repositories
         Task AddInvitationAsync(MeetingInvitation invitation);
         void UpdateInvitation(MeetingInvitation invitation);
         void DeleteInvitation(MeetingInvitation invitation);
-        Task<List<string>> GetInvitedUserIdsAsync(Guid meetingId);
         Task<List<string>> GetNotificationRecipientIdsAsync(Guid meetingId);
         Task<List<string>> GetMeetingViewerUserIdsAsync(Guid meetingId, CancellationToken cancellationToken = default);
         Task<bool> CanUserViewMeetingAsync(Guid meetingId, string userId, bool includePendingInvitation = false, CancellationToken cancellationToken = default);
