@@ -371,3 +371,4 @@ MeetIQ.Web/wwwroot/recordings/
 MeetIQ.Web/wwwroot/uploads/
 bin/VerifyBuild/
 task-*.log
+MeetIQ.Web/App_Data/
