@@ -9,12 +9,10 @@ namespace MeetIQ.Web.Controllers
 {
     public class HomeController : Controller
     {
-        private readonly ILogger<HomeController> _logger;
         private readonly IMediator mediator;
 
-        public HomeController(ILogger<HomeController> logger, IMediator mediator)
+        public HomeController(IMediator mediator)
         {
-            _logger = logger;
             this.mediator = mediator;
         }
 

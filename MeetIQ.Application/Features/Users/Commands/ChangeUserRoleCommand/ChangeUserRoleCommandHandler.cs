@@ -1,20 +1,16 @@
 ﻿using MediatR;
 using MeetIQ.Application.Common.Exceptions;
-using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
 
 namespace MeetIQ.Application.Features.Users.Commands.ChangeUserRoleCommand
 {
     public class ChangeUserRoleCommandHandler : IRequestHandler<ChangeUserRoleCommand, bool>
     {
-        private readonly IUserRepository userRepository;
         private readonly IAuthService authService;
 
         public ChangeUserRoleCommandHandler(
-            IUserRepository userRepository,
             IAuthService authService)
         {
-            this.userRepository = userRepository;
             this.authService = authService;
         }
 

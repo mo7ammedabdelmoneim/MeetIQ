@@ -12,7 +12,6 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
     {
         private readonly ITaskRepository taskRepository;
         private readonly IMeetingRepository meetingRepository;
-        private readonly IUserRepository userRepository;
         private readonly ITaskPermissionService permissionService;
         private readonly INotificationService notificationService;
         private readonly ITaskLiveUpdateService taskLiveUpdateService;
@@ -20,14 +19,12 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
         public CreateTaskCommandHandler(
             ITaskRepository taskRepository,
             IMeetingRepository meetingRepository,
-            IUserRepository userRepository,
             ITaskPermissionService permissionService,
             INotificationService notificationService,
             ITaskLiveUpdateService taskLiveUpdateService)
         {
             this.taskRepository = taskRepository;
             this.meetingRepository = meetingRepository;
-            this.userRepository = userRepository;
             this.permissionService = permissionService;
             this.notificationService = notificationService;
             this.taskLiveUpdateService = taskLiveUpdateService;

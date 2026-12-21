@@ -1,5 +1,4 @@
-﻿using MediatR;
-using MeetIQ.Application.Interfaces;
+﻿using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
@@ -9,16 +8,13 @@ namespace MeetIQ.Infrastructure.Services
 {
     public class NotificationService : INotificationService
     {
-        private readonly IMediator mediator;
         private readonly INotificationPusher pusher;
         private readonly INotificationRepository notificationRepository;
 
         public NotificationService(
-            IMediator mediator,
             INotificationPusher pusher,
             INotificationRepository notificationRepository)
         {
-            this.mediator = mediator;
             this.pusher = pusher;
             this.notificationRepository = notificationRepository;
         }
