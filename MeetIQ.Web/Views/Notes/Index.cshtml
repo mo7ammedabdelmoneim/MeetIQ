@@ -94,9 +94,6 @@
                 : location.pathname;
             history.replaceState(null, '', newUrl);
 
-            // Show skeleton
-            document.getElementById('notes-grid').innerHTML = skeletonHtml();
-
             try {
                 params.set('partial', '1');   // tells controller to return partial
                 const res = await fetch(`${location.pathname}?${params}`, {
@@ -183,9 +180,5 @@
 
             loadNotes();
         });
-
-        // ── Skeleton placeholder ─────────────────────────────────────────────
-        function skeletonHtml() {
-        }
-//     </script>
-// }
+    </script>
+}

@@ -30,6 +30,19 @@ namespace MeetIQ.Web.Filters
                     message = exception.Message;
                     break;
 
+                case FluentValidation.ValidationException validationEx:
+                    errorCode = "400";
+                    statusCode = StatusCodes.Status400BadRequest;
+                    var errors = validationEx.Errors?
+                        .Select(e => e.ErrorMessage)
+                        .Where(m => !string.IsNullOrWhiteSpace(m))
+                        .Distinct()
+                        .ToList();
+                    message = errors is { Count: > 0 }
+                        ? string.Join(". ", errors)
+                        : "Validation failed.";
+                    break;
+
                 case NotFoundException:
                     errorCode = "404";
                     statusCode = StatusCodes.Status404NotFound;

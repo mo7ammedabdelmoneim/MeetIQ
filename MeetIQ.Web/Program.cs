@@ -10,6 +10,7 @@ using MeetIQ.Infrastructure.Services;
 using MeetIQ.Infrastructure.SignalR;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
+using MeetIQ.Web.Filters;
 using MeetIQ.Web.Infrastructure;
 
 namespace MeetIQ.Web
@@ -27,13 +28,10 @@ namespace MeetIQ.Web
             // Services 
             builder.Services.AddApplicationServices();
             builder.Services.AddInfrastructureServices(builder.Configuration);
-            builder.Services.AddControllersWithViews();
-
-
-            //builder.Services.AddControllersWithViews(options =>
-            //            //{
-            //            //    options.Filters.Add<GlobalExceptionFilter>();
-            //            //});
+            builder.Services.AddControllersWithViews(options =>
+            {
+                options.Filters.Add<GlobalExceptionFilter>();
+            });
 
 
             // Kestrel Configuration
@@ -60,12 +58,6 @@ namespace MeetIQ.Web
                 app.UseExceptionHandler("/Home/Error");
                 app.UseHsts();
             }
-
-            //app.Use(async (context, next) =>
-            //{
-            //    try{ await next();}
-            //    catch{context.Response.Redirect("/Home/Error");}
-            //});
 
             // Seed 
             using (var scope = app.Services.CreateScope())

@@ -28,7 +28,6 @@ using MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand;
 using MeetIQ.Application.Features.Meetings.Commands.PreviewAnalysisCommand;
 using MeetIQ.Application.Features.Meetings.DTOs;
 using MeetIQ.Application.Features.Series.Queries.GetMySeriesQuery;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
 namespace MeetIQ.Web.Controllers
 {
@@ -36,7 +35,6 @@ namespace MeetIQ.Web.Controllers
     public class MeetingsController : Controller
     {
         private readonly IMediator mediator;
-        private readonly IJitsiTokenService jitsiTokenService;
         private readonly IRecordingService recordingService;
         private readonly IBackgroundJobClient backgroundJobClient;
         private readonly ITranscriptRepository transcriptRepository;
@@ -45,7 +43,6 @@ namespace MeetIQ.Web.Controllers
 
         public MeetingsController(
             IMediator mediator,
-            IJitsiTokenService jitsiTokenService,
             IRecordingService recordingService,
             IBackgroundJobClient backgroundJobClient,
             ITranscriptRepository transcriptRepository,
@@ -53,7 +50,6 @@ namespace MeetIQ.Web.Controllers
             IOptions<WhisperOptions> whisperOptions)
         {
             this.mediator = mediator;
-            this.jitsiTokenService = jitsiTokenService;
             this.recordingService = recordingService;
             this.backgroundJobClient = backgroundJobClient;
             this.transcriptRepository = transcriptRepository;
