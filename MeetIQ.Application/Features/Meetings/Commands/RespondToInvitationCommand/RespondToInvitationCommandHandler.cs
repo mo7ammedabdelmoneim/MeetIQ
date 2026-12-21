@@ -1,7 +1,6 @@
 using MediatR;
 using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
-using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;

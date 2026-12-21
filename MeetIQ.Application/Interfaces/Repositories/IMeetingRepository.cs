@@ -1,7 +1,6 @@
 ﻿using MeetIQ.Application.Common.Results;
 using MeetIQ.Application.Features.Meetings.DTOs;
 using MeetIQ.Application.Features.Meetings.Queries.GetMeetingsQuery;
-using MeetIQ.Application.Features.Meetings.Queries.GetUserMeetingsQuery;
 using MeetIQ.Application.Features.Notifications.Job.DTOs;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;

@@ -282,7 +282,6 @@
                 analyser.connect(dest);
 
                 if (audioCtx.state === 'suspended') await audioCtx.resume();
-                console.log('Recording AudioContext state:', audioCtx.state);
 
                 recordingHadSound = false;
                 const recordingStartedAt = Date.now();

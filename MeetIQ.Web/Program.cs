@@ -1,12 +1,10 @@
 using System.Globalization;
 using Hangfire;
-using MeetIQ.Application.Common.Options;
 using MeetIQ.Application.DependencyInjection;
 using MeetIQ.Application.Features.Meetings.Hubs;
 using MeetIQ.Infrastructure.DependencyInjection;
 using MeetIQ.Infrastructure.Identity;
 using MeetIQ.Web.Infrastructure.Jobs;
-using MeetIQ.Infrastructure.Services;
 using MeetIQ.Infrastructure.SignalR;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;

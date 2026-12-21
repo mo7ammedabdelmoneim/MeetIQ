@@ -1,5 +1,4 @@
-﻿using MeetIQ.Application.Common.Constants;
-using MeetIQ.Domain.Entities;
+﻿using MeetIQ.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
