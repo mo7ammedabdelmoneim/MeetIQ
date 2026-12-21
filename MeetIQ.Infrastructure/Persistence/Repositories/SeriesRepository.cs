@@ -1,4 +1,5 @@
 using MeetIQ.Application.Features.Series.DTOs;
+using MeetIQ.Application.Features.Tasks.Queries.GetAssigneeOptionsQuery;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
@@ -26,6 +27,25 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                 .Where(m => m.SeriesId == seriesId)
                 .Select(m => m.UserId)
                 .ToListAsync();
+
+        public async Task<List<AssigneeOptionDto>> GetActiveMembersAsync(
+            Guid seriesId,
+            CancellationToken cancellationToken = default)
+        {
+            var rows = await db.Query("SeriesMembers as sm")
+                .Join("AspNetUsers as u", "u.Id", "sm.UserId")
+                .Where("sm.SeriesId", seriesId)
+                .Where("u.IsActive", true)
+                .Select(
+                    "u.Id",
+                    "u.FullName",
+                    "u.Email"
+                )
+                .OrderBy("u.FullName", "u.Email")
+                .GetAsync<AssigneeOptionDto>(cancellationToken: cancellationToken);
+
+            return rows.ToList();
+        }
 
         public void RemoveMember(SeriesMember member)
             => context.SeriesMembers.Remove(member);

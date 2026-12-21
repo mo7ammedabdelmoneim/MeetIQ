@@ -172,7 +172,11 @@
                     </a>
                     @if (isHost)
                     {
-                        <form asp-action="End" method="post">
+                        <form asp-action="End" method="post"
+                              data-confirm-title="End meeting?"
+                              data-confirm-text="This will end the meeting for everyone."
+                              data-confirm-ok="End Meeting"
+                              data-confirm-color="#ef4444">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="meetingId" value="@Model.Id" />
                             <button type="submit"
@@ -186,7 +190,12 @@
                 }
                 @if (Model.Status == MeetingStatus.Scheduled && isHost)
                 {
-                    <form asp-action="Cancel" method="post">
+                    <form asp-action="Cancel" method="post"
+                          data-confirm-title="Cancel meeting?"
+                          data-confirm-text="Are you sure you want to cancel this meeting? This action cannot be undone."
+                          data-confirm-ok="Cancel Meeting"
+                          data-confirm-cancel="Keep Meeting"
+                          data-confirm-color="#ef4444">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="meetingId" value="@Model.Id" />
                         <button type="submit"

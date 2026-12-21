@@ -62,7 +62,16 @@ namespace MeetIQ.Web.Controllers
                 start = e.StartTime.ToString("o"),   
                 end = e.EndTime.ToString("o"),
                 color = e.Color,
-                extendedProps = new { e.Description, e.MeetingId, e.MeetingTitle }
+                extendedProps = new
+                {
+                    e.Description,
+                    e.MeetingId,
+                    e.MeetingTitle,
+                    e.Kind,
+                    e.ReadOnly,
+                    e.Status,
+                    e.SeriesName
+                }
             });
 
             return Json(payload);

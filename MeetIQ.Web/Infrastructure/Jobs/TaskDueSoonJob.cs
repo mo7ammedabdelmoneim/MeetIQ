@@ -39,7 +39,7 @@ namespace MeetIQ.Web.Infrastructure.Jobs
             {
                 // don't spam if already sent within 20h 
                 bool alreadySent = await taskRepository
-                    .WasNotifiedRecentlyAsync(task.Id, NotificationType.TaskDueSoon, withinHours: 20);
+                    .WasNotifiedRecentlyAsync(task.Id, task.RecipientId, NotificationType.TaskDueSoon, withinHours: 20);
 
                 if (alreadySent) continue;
 
@@ -47,7 +47,7 @@ namespace MeetIQ.Web.Infrastructure.Jobs
                 var timeText = hoursLeft <= 1 ? "less than an hour" : $"~{hoursLeft} hours";
 
                 await notificationService.NotifyAsync(
-                    userId: task.UserId,
+                    userId: task.RecipientId,
                     type: NotificationType.TaskDueSoon,
                     title: "Task Due Soon",
                     message: $"\"{task.Title}\" is due in {timeText}.",

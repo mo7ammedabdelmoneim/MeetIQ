@@ -40,5 +40,7 @@
         // Series
         SeriesInvitation = 60,
         SeriesInvitationResponse = 61,
+
+        TaskUnassigned = 34,
     }
 }

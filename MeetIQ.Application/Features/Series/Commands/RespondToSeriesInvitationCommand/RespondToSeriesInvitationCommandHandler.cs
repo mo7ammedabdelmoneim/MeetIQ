@@ -74,6 +74,8 @@ namespace MeetIQ.Application.Features.Series.Commands.RespondToSeriesInvitationC
             var memberIds = await seriesRepository.GetMemberIdsAsync(series.Id);
             liveUpdateService.Queue(LiveTopics.Series(series.Id), series.Id, memberIds.Append(series.OwnerId));
             liveUpdateService.Queue(LiveTopics.SeriesIndex, null, new[] { request.RequesterId });
+            if (request.Accept)
+                liveUpdateService.Queue(LiveTopics.Meetings, null, new[] { request.RequesterId });
 
             return true;
         }

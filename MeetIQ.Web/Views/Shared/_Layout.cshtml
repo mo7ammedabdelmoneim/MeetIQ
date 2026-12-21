@@ -271,7 +271,9 @@
                 <a href="/Tasks" class="@NavClass("/tasks")">
                     <i data-lucide="check-square" class="@IconClass("/tasks")"></i>
                     Tasks
-                    @await Component.InvokeAsync("TasksCount")
+                    <span class="ml-auto empty:hidden"
+                          data-live-region="nav-tasks-badge"
+                          data-live-topics="@MeetIQ.Application.Common.Constants.LiveTopics.Tasks">@await Component.InvokeAsync("TasksCount")</span>
                 </a>
 
                 <div class="pt-4 pb-1">

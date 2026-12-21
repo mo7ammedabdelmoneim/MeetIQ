@@ -229,3 +229,35 @@
         }
     });
 })();
+
+// Delegated confirmation handler for POST forms with data-confirm-* attributes
+(function () {
+    document.addEventListener("submit", async function (event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+
+        const title = form.dataset.confirmTitle;
+        const text = form.dataset.confirmText;
+        if (!title && !text) return;
+
+        event.preventDefault();
+
+        if (form.dataset.confirmSubmitting === "true") return;
+
+        const confirmed = typeof window.MeetIQConfirm === "function"
+            ? await window.MeetIQConfirm({
+                title: title || "Are you sure?",
+                text: text || "",
+                icon: form.dataset.confirmIcon || "warning",
+                confirmText: form.dataset.confirmOk || "Confirm",
+                cancelText: form.dataset.confirmCancel || "Cancel",
+                confirmColor: form.dataset.confirmColor || "#3366ff"
+            })
+            : window.confirm(text || title || "Are you sure?");
+
+        if (!confirmed) return;
+
+        form.dataset.confirmSubmitting = "true";
+        HTMLFormElement.prototype.submit.call(form);
+    });
+})();

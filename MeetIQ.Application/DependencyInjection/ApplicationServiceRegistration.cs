@@ -1,6 +1,8 @@
 ﻿using FluentValidation;
 using MediatR;
 using MeetIQ.Application.Common.Behaviors;
+using MeetIQ.Application.Features.Tasks.Services;
+using MeetIQ.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
@@ -20,6 +22,8 @@ namespace MeetIQ.Application.DependencyInjection
 
             // Register TransactionBehavior
             services.AddScoped(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+
+            services.AddScoped<ITaskLiveUpdateService, TaskLiveUpdateService>();
 
             return services;
         }

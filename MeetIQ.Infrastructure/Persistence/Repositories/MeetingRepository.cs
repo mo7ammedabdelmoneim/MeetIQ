@@ -201,6 +201,39 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
             };
         }
 
+        public async Task<IReadOnlyList<CalendarMeetingDto>> GetCalendarMeetingsAsync(
+            string userId,
+            DateTime rangeStartUtc,
+            DateTime rangeEndUtc,
+            int blockDurationMinutes,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(userId))
+                return Array.Empty<CalendarMeetingDto>();
+
+            var query = db.Query("Meetings as m")
+                .LeftJoin("MeetingSeries as ms", "ms.Id", "m.SeriesId");
+
+            ApplyMeetingViewerFilter(query, db, userId);
+
+            var items = await query
+                .WhereIn("m.Status", new[] { (int)MeetingStatus.Scheduled, (int)MeetingStatus.InProgress })
+                .Where("m.ScheduledAt", "<", rangeEndUtc)
+                .Where("m.ScheduledAt", ">", rangeStartUtc.AddMinutes(-blockDurationMinutes))
+                .OrderBy("m.ScheduledAt")
+                .Select(
+                    "m.Id",
+                    "m.Title",
+                    "m.ScheduledAt",
+                    "m.Status",
+                    "m.SeriesId",
+                    "ms.Name as SeriesName",
+                    "m.HostId")
+                .GetAsync<CalendarMeetingDto>(cancellationToken: cancellationToken);
+
+            return items.ToList().AsReadOnly();
+        }
+
         public async Task<List<MeetingSelectDto>> GetUserMeetingSelectListAsync(string userId)
         {
             var query = db.Query("Meetings as m");

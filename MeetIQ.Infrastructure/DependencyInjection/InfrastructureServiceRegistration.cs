@@ -133,7 +133,8 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<IRecordingService, RecordingService>();
             services.AddScoped<WhisperTranscriptionService>();
             services.AddHttpClient<ITranscriptionService, GroqTranscriptionService>();
-            services.AddScoped<ITaskAssignmentValidator, TaskAssignmentValidator>();
+            services.AddScoped<ITaskPermissionService, TaskPermissionService>();
+            services.AddScoped<ITaskReassignmentService, TaskReassignmentService>();
             services.AddHttpClient<IAnalysisService, GroqAnalysisService>();
             services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
             services.AddScoped<ILiveUpdateService, LiveUpdateService>();

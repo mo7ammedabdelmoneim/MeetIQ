@@ -31,10 +31,6 @@ namespace MeetIQ.Application.Features.Tasks.Commands.UpdateTaskCommand
 
             RuleFor(x => x.Status)
                 .IsInEnum().WithMessage("Invalid status value");
-
-            RuleFor(x => x.AssigneeEmail)
-                .EmailAddress().WithMessage("Invalid email format")
-                .When(x => !string.IsNullOrEmpty(x.AssigneeEmail));
         }
     }
 }

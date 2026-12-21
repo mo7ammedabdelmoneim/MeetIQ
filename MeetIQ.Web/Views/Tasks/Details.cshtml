@@ -1,4 +1,5 @@
-﻿@model TaskDetailsDto
+﻿@using MeetIQ.Application.Common.Constants
+@model TaskDetailsDto
 @{
     ViewData["Title"] = Model.Title;
 
@@ -18,11 +19,15 @@
     };
 
     var isAssigned = !string.IsNullOrEmpty(Model.AssigneeId);
+    var isPoolTask = Model.SeriesId.HasValue && string.IsNullOrEmpty(Model.AssigneeId) && Model.Status != "2";
     var isOverdue = Model.DueDate.HasValue
                   && Model.DueDate.Value < DateTime.UtcNow
                   && Model.Status != "2";   // not Done
 }
 
+<div data-live-region="task-details"
+     data-live-topics="@LiveTopics.Task(Model.Id)"
+     data-live-fallback="/Tasks">
 <!-- ── BREADCRUMB ── -->
 <div class="flex items-center gap-2 text-xs text-slate-500 mb-6">
     <a href="@Url.Action("Index", "Tasks")" class="hover:text-slate-300 transition-colors">Tasks</a>
@@ -62,13 +67,56 @@
                             Assigned
                         </span>
                     }
+                    else if (isPoolTask)
+                    {
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
+                                     bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-semibold">
+                            <i data-lucide="inbox" class="w-3 h-3"></i>
+                            Unassigned (pool)
+                        </span>
+                    }
                 </div>
-                <a href="@Url.Action("Edit", "Tasks", new { id = Model.Id })"
-                   class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-border hover:bg-surface-hover
-                          text-slate-300 text-xs font-semibold rounded-lg transition-colors shrink-0">
-                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                    Edit
-                </a>
+                <div class="flex items-center gap-2 shrink-0">
+                    @if (Model.CanClaim)
+                    {
+                        <form asp-action="Claim" asp-controller="Tasks" asp-route-id="@Model.Id" method="post" class="inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-500
+                                           text-white text-xs font-semibold rounded-lg transition-colors shrink-0">
+                                <i data-lucide="hand" class="w-3.5 h-3.5"></i>
+                                Claim
+                            </button>
+                        </form>
+                    }
+                    @if (Model.CanRelease)
+                    {
+                        <form asp-action="Release" asp-controller="Tasks" asp-route-id="@Model.Id" method="post" class="inline"
+                              data-confirm-title="Release task?"
+                              data-confirm-text="Release this task? It will go back to its creator or the series pool."
+                              data-confirm-ok="Release"
+                              data-confirm-cancel="Cancel"
+                              data-confirm-color="#f59e0b">
+                            @Html.AntiForgeryToken()
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20
+                                           border border-amber-500/25 hover:border-amber-500/50
+                                           text-amber-400 text-xs font-semibold rounded-lg transition-colors shrink-0">
+                                <i data-lucide="corner-up-left" class="w-3.5 h-3.5"></i>
+                                Release
+                            </button>
+                        </form>
+                    }
+                    @if (Model.CanEdit)
+                    {
+                        <a href="@Url.Action("Edit", "Tasks", new { id = Model.Id })"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-border hover:bg-surface-hover
+                                  text-slate-300 text-xs font-semibold rounded-lg transition-colors shrink-0">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            Edit
+                        </a>
+                    }
+                </div>
             </div>
 
             <h1 class="text-2xl font-semibold text-white tracking-tight mb-3">@Model.Title</h1>
@@ -86,38 +134,41 @@
         </div>
 
         <!-- Change Status -->
-        <div class="bg-surface-card border border-surface-border rounded-xl p-5">
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-xs uppercase tracking-widest text-slate-600 font-semibold">Change Status</p>
-                <svg id="status-spinner" class="hidden w-3.5 h-3.5 text-brand-400 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                </svg>
-            </div>
-            <div class="flex flex-wrap gap-2" id="status-buttons">
-                @foreach (var status in Enum.GetValues<MeetIQ.Domain.Enums.TaskStatus>())
-                {
-                    var isCurrent = Model.Status == ((int)status).ToString();
-                    var (btnBase, btnLabel) = status switch
+        @if (Model.CanChangeStatus)
+        {
+            <div class="bg-surface-card border border-surface-border rounded-xl p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <p class="text-xs uppercase tracking-widest text-slate-600 font-semibold">Change Status</p>
+                    <svg id="status-spinner" class="hidden w-3.5 h-3.5 text-brand-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                    </svg>
+                </div>
+                <div class="flex flex-wrap gap-2" id="status-buttons">
+                    @foreach (var status in Enum.GetValues<MeetIQ.Domain.Enums.TaskStatus>())
                     {
-                        MeetIQ.Domain.Enums.TaskStatus.ToDo => ("border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-300", "To Do"),
-                        MeetIQ.Domain.Enums.TaskStatus.InProgress => ("border-brand-600/40 text-brand-400 hover:border-brand-500", "In Progress"),
-                        MeetIQ.Domain.Enums.TaskStatus.Done => ("border-emerald-600/40 text-emerald-400 hover:border-emerald-500", "Done"),
-                        _ => ("border-slate-700 text-slate-400", status.ToString())
-                    };
+                        var isCurrent = Model.Status == ((int)status).ToString();
+                        var (btnBase, btnLabel) = status switch
+                        {
+                            MeetIQ.Domain.Enums.TaskStatus.ToDo => ("border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-300", "To Do"),
+                            MeetIQ.Domain.Enums.TaskStatus.InProgress => ("border-brand-600/40 text-brand-400 hover:border-brand-500", "In Progress"),
+                            MeetIQ.Domain.Enums.TaskStatus.Done => ("border-emerald-600/40 text-emerald-400 hover:border-emerald-500", "Done"),
+                            _ => ("border-slate-700 text-slate-400", status.ToString())
+                        };
 
-                    <button type="button"
-                            data-status-val="@((int)status)"
-                            data-status-key="@status"
-                            data-status-label="@btnLabel"
-                            onclick="changeStatus(this)"
-                            class="status-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all duration-150
-                                   @btnBase @(isCurrent ? "opacity-40 cursor-default pointer-events-none" : "cursor-pointer")">
-                        <span class="check-mark">@(isCurrent ? "✓ " : "")</span>@btnLabel
-                    </button>
-                }
+                        <button type="button"
+                                data-status-val="@((int)status)"
+                                data-status-key="@status"
+                                data-status-label="@btnLabel"
+                                onclick="changeStatus(this)"
+                                class="status-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all duration-150
+                                       @btnBase @(isCurrent ? "opacity-40 cursor-default pointer-events-none" : "cursor-pointer")">
+                            <span class="check-mark">@(isCurrent ? "✓ " : "")</span>@btnLabel
+                        </button>
+                    }
+                </div>
             </div>
-        </div>
+        }
     </div>
 
     <!-- ── SIDEBAR ── -->
@@ -181,18 +232,22 @@
         </div>
 
         <!-- Danger Zone -->
-        <div class="bg-surface-card border border-red-500/10 rounded-xl p-5">
-            <p class="text-xs uppercase tracking-widest text-slate-600 font-semibold mb-3">Danger Zone</p>
-            <button type="button"
-                    onclick="openDeleteModal('@Model.Id', '@Model.Title.Replace("'", "\\'")')"
-                    class="w-full flex items-center justify-center gap-2 px-4 py-2
-                           border border-red-500/30 hover:border-red-500/60 hover:bg-red-500/10
-                           text-red-400 text-sm font-semibold rounded-lg transition-colors">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                Delete Task
-            </button>
-        </div>
+        @if (Model.CanDelete)
+        {
+            <div class="bg-surface-card border border-red-500/10 rounded-xl p-5">
+                <p class="text-xs uppercase tracking-widest text-slate-600 font-semibold mb-3">Danger Zone</p>
+                <button type="button"
+                        onclick="openDeleteModal('@Model.Id', '@Model.Title.Replace("'", "\\'")')"
+                        class="w-full flex items-center justify-center gap-2 px-4 py-2
+                               border border-red-500/30 hover:border-red-500/60 hover:bg-red-500/10
+                               text-red-400 text-sm font-semibold rounded-lg transition-colors">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    Delete Task
+                </button>
+            </div>
+        }
     </div>
+</div>
 </div>
 
 <!-- ── DELETE MODAL ── -->

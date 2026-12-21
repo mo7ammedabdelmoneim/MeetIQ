@@ -10,13 +10,16 @@ namespace MeetIQ.Application.Features.Series.Commands.RemoveSeriesMemberCommand
     {
         private readonly ISeriesRepository seriesRepository;
         private readonly ILiveUpdateService liveUpdateService;
+        private readonly ITaskReassignmentService taskReassignmentService;
 
         public RemoveSeriesMemberCommandHandler(
             ISeriesRepository seriesRepository,
-            ILiveUpdateService liveUpdateService)
+            ILiveUpdateService liveUpdateService,
+            ITaskReassignmentService taskReassignmentService)
         {
             this.seriesRepository = seriesRepository;
             this.liveUpdateService = liveUpdateService;
+            this.taskReassignmentService = taskReassignmentService;
         }
 
         public async Task<bool> Handle(RemoveSeriesMemberCommand request, CancellationToken cancellationToken)
@@ -38,9 +41,15 @@ namespace MeetIQ.Application.Features.Series.Commands.RemoveSeriesMemberCommand
             seriesRepository.RemoveMember(member);
             await seriesRepository.SaveChangesAsync();
 
+            await taskReassignmentService.ReassignOpenTasksAsync(
+                request.SeriesId,
+                request.UserId,
+                cancellationToken);
+
             var remainingMemberIds = await seriesRepository.GetMemberIdsAsync(request.SeriesId);
             liveUpdateService.Queue(LiveTopics.Series(request.SeriesId), request.SeriesId, remainingMemberIds.Append(request.UserId));
             liveUpdateService.Queue(LiveTopics.SeriesIndex, null, new[] { request.UserId });
+            liveUpdateService.Queue(LiveTopics.Meetings, null, new[] { request.UserId });
 
             return true;
         }

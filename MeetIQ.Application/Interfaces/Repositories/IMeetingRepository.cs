@@ -12,6 +12,12 @@ namespace MeetIQ.Application.Interfaces.Repositories
     {
         Task<MeetingDetailsDto?> GetByIdAsync(Guid id);
         Task<PagedResult<MeetingListItemDto>> GetMeetingsAsync(GetMeetingsQuery query);
+        Task<IReadOnlyList<CalendarMeetingDto>> GetCalendarMeetingsAsync(
+            string userId,
+            DateTime rangeStartUtc,
+            DateTime rangeEndUtc,
+            int blockDurationMinutes,
+            CancellationToken cancellationToken = default);
         Task<List<MeetingSelectDto>> GetUserMeetingSelectListAsync(string userId);
         Task<MeetingParticipant?> GetParticipantAsync(Guid meetingId, string userId);
         Task AddParticipantAsync(MeetingParticipant participant);

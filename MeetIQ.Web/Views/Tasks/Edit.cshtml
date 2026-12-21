@@ -137,14 +137,25 @@
                     <!-- Status -->
                     <div>
                         <label asp-for="Status" class="block text-xs font-semibold text-slate-400 mb-1.5">Status</label>
-                        <select asp-for="Status"
-                                class="w-full px-3 py-2.5 bg-surface border border-surface-border rounded-lg
-                                       text-sm text-white focus:outline-none focus:border-brand-600 transition-colors cursor-pointer">
-                            @foreach (var s in Enum.GetValues<MeetIQ.Domain.Enums.TaskStatus>())
-                            {
-                                <option value="@s" selected="@(Model.Status == s)">@s</option>
-                            }
-                        </select>
+                        @if (Model.CanChangeStatus)
+                        {
+                            <select asp-for="Status"
+                                    class="w-full px-3 py-2.5 bg-surface border border-surface-border rounded-lg
+                                           text-sm text-white focus:outline-none focus:border-brand-600 transition-colors cursor-pointer">
+                                @foreach (var s in Enum.GetValues<MeetIQ.Domain.Enums.TaskStatus>())
+                                {
+                                    <option value="@s" selected="@(Model.Status == s)">@s</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input asp-for="Status" type="hidden" />
+                            <div class="w-full px-3 py-2.5 bg-surface border border-surface-border rounded-lg
+                                        text-sm text-slate-500 cursor-not-allowed">
+                                @Model.Status
+                            </div>
+                        }
                     </div>
 
                     <!-- Due Date -->
@@ -159,44 +170,47 @@
                 </div>
 
                 <!-- Assign To -->
-                <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                        Assign To
-                        <span class="normal-case font-normal text-slate-600 ml-1">(optional)</span>
-                    </label>
-                    <div class="relative">
-                        <i data-lucide="at-sign" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4
-                                         text-slate-500 pointer-events-none"></i>
-                        <input type="email"
-                               name="AssigneeEmail"
-                               id="AssigneeEmail"
-                               value="@Model.AssigneeEmail"
-                               placeholder="colleague@example.com"
-                               class="w-full bg-surface border border-surface-border rounded-xl
-                      pl-9 pr-4 py-3 text-sm text-slate-300 placeholder-slate-600
-                      focus:outline-none focus:border-brand-600 focus:ring-1
-                      focus:ring-brand-600/30 transition-colors" />
-                    </div>
-                    <span id="email-error" class="text-xs text-red-400 mt-1 hidden block"></span>
+                @if (Model.IsSeriesTask)
+                {
+                    <div id="assignee-section">
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Assign To</label>
+                        <input type="hidden" name="AssigneeId" id="AssigneeId" value="@Model.AssigneeId" />
 
-                    @if (!string.IsNullOrEmpty(Model.AssigneeEmail))
-                    {
-                        <div class="flex items-center gap-2 mt-2">
-                            <input type="checkbox" name="ClearAssignee" id="ClearAssignee"
-                                   value="true"
-                                   class="rounded border-surface-border bg-surface text-brand-600 focus:ring-brand-600" />
-                            <label for="ClearAssignee" class="text-xs text-slate-500 cursor-pointer">
-                                Remove current assignee
-                                <span class="text-slate-600">(@Model.AssigneeEmail)</span>
-                            </label>
+                        <div id="assignee-picker" class="relative">
+                            <button type="button"
+                                    id="assignee-trigger"
+                                    aria-haspopup="listbox"
+                                    aria-expanded="false"
+                                    class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-surface border border-surface-border rounded-lg
+                                           text-sm text-white text-left focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600/30 transition-colors cursor-pointer">
+                                <span id="assignee-trigger-label" class="truncate text-slate-300">Loading…</span>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                            </button>
+
+                            <div id="assignee-dropdown"
+                                 class="hidden absolute z-30 mt-1.5 w-full bg-surface-card border border-surface-border rounded-xl shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-surface-border">
+                                    <input type="text"
+                                           id="assignee-search"
+                                           placeholder="Search by name or email…"
+                                           autocomplete="off"
+                                           class="w-full px-3 py-2 bg-surface border border-surface-border rounded-lg
+                                                  text-xs text-white placeholder-slate-500
+                                                  focus:outline-none focus:border-brand-600 transition-colors" />
+                                </div>
+                                <ul id="assignee-list"
+                                    role="listbox"
+                                    tabindex="-1"
+                                    class="max-h-56 overflow-y-auto divide-y divide-surface-border/50 py-1">
+                                </ul>
+                            </div>
                         </div>
-                    }
-
-                    <p class="text-xs text-slate-600 mt-1.5 flex items-center gap-1.5">
-                        <i data-lucide="info" class="w-3 h-3 shrink-0"></i>
-                        Must be a registered user who is part of the selected meeting.
-                    </p>
-                </div>
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" name="AssigneeId" value="@Model.AssigneeId" />
+                }
 
                 <!-- Meeting -->
                 <div>
@@ -329,7 +343,6 @@
         // ════════════════════════════════════════════════
         let titleTouched = false;
         let dateTouched  = false;
-        let emailTouched = false;
         let descTouched  = false;
 
         // ════════════════════════════════════════════════
@@ -417,92 +430,185 @@
         dueDateInput.addEventListener('change', () => { dateTouched = true; validateDate(); updateSubmit(); });
 
         // ════════════════════════════════════════════════
-        //  ASSIGNEE EMAIL + SERVER CHECK
+        //  ASSIGNEE PICKER (series tasks)
         // ════════════════════════════════════════════════
-        const emailInput    = document.getElementById('AssigneeEmail');
-        const emailError    = document.getElementById('email-error');
-        const meetingSelect = document.querySelector('select[name="MeetingId"]');
-        const clearChk      = document.getElementById('ClearAssignee');
-        const EMAIL_RE      = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+        const assigneePicker = document.getElementById('assignee-picker');
+        if (assigneePicker) {
+            const assigneeIdInput      = document.getElementById('AssigneeId');
+            const assigneeTrigger      = document.getElementById('assignee-trigger');
+            const assigneeTriggerLabel = document.getElementById('assignee-trigger-label');
+            const assigneeDropdown     = document.getElementById('assignee-dropdown');
+            const assigneeSearch       = document.getElementById('assignee-search');
+            const assigneeList         = document.getElementById('assignee-list');
 
-        let emailServerValid = true;
-        let emailChecking    = false;
-        let emailCheckTimer  = null;
+            const storedMeetingId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MeetingId?.ToString() ?? ""));
+            const initialAssigneeId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AssigneeId ?? ""));
+            const formerName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CurrentAssigneeName ?? ""));
+            const formerEmail = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CurrentAssigneeEmail ?? ""));
+            const isAutoGenerated = @(Model.IsAutoGenerated ? "true" : "false");
 
-        // Spinner
-        const emailSpinner = document.createElement('span');
-        emailSpinner.className = 'absolute right-3 top-1/2 -translate-y-1/2 hidden';
-        emailSpinner.innerHTML = `<svg class="animate-spin w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>`;
-        emailInput.parentElement.appendChild(emailSpinner);
+            let assigneeOptions = [];
+            let filteredOptions = [];
+            let activeIdx       = -1;
 
-        function validateEmailLocal() {
-            const v = emailInput.value.trim();
-
-            // ClearAssignee checked → email doesn't matter
-            if (clearChk?.checked) { clearError(emailInput, emailError); return true; }
-
-            if (!v) { clearError(emailInput, emailError); emailServerValid = true; return true; }
-
-            if (!EMAIL_RE.test(v)) {
-                setError(emailInput, emailError, 'Invalid email format.');
-                emailServerValid = false; return false;
+            function formatOptionLabel(opt) {
+                if (!opt) return 'Select assignee…';
+                return opt.isMe ? `${opt.fullName} (you)` : opt.fullName;
             }
 
-            if (meetingSelect && !meetingSelect.value) {
-                setError(emailInput, emailError,
-                    'Please select a meeting first — assignment is meeting-scoped.');
-                emailServerValid = false; return false;
+            function selectAssignee(opt) {
+                assigneeIdInput.value = opt ? opt.id : '';
+                assigneeTriggerLabel.textContent = formatOptionLabel(opt);
+                closeDropdown();
             }
 
-            return true;
+            function openDropdown() {
+                assigneeDropdown.classList.remove('hidden');
+                assigneeTrigger.setAttribute('aria-expanded', 'true');
+                assigneeSearch.value = '';
+                filterOptions('');
+                assigneeSearch.focus();
+            }
+
+            function closeDropdown() {
+                assigneeDropdown.classList.add('hidden');
+                assigneeTrigger.setAttribute('aria-expanded', 'false');
+                activeIdx = -1;
+            }
+
+            function filterOptions(term) {
+                const q = (term || '').trim().toLowerCase();
+                filteredOptions = !q
+                    ? assigneeOptions.slice()
+                    : assigneeOptions.filter(o =>
+                        (o.fullName || '').toLowerCase().includes(q) ||
+                        (o.email || '').toLowerCase().includes(q));
+                activeIdx = filteredOptions.length > 0 ? 0 : -1;
+                renderOptions();
+            }
+
+            function renderOptions() {
+                assigneeList.innerHTML = '';
+                if (filteredOptions.length === 0) {
+                    const empty = document.createElement('li');
+                    empty.className = 'px-3 py-2.5 text-xs text-slate-500';
+                    empty.textContent = 'No matching members';
+                    assigneeList.appendChild(empty);
+                    return;
+                }
+
+                const selectedId = assigneeIdInput.value;
+                filteredOptions.forEach((opt, idx) => {
+                    const li = document.createElement('li');
+                    li.setAttribute('role', 'option');
+                    li.setAttribute('aria-selected', opt.id === selectedId ? 'true' : 'false');
+                    li.className = 'px-3 py-2 cursor-pointer flex items-center justify-between gap-2 text-xs transition-colors ' +
+                        (idx === activeIdx ? 'bg-brand-600/20 text-white' : 'text-slate-300 hover:bg-surface-hover');
+
+                    const left = document.createElement('div');
+                    left.className = 'min-w-0';
+                    const nameEl = document.createElement('div');
+                    nameEl.className = 'font-medium truncate';
+                    nameEl.textContent = formatOptionLabel(opt);
+                    const emailEl = document.createElement('div');
+                    emailEl.className = 'text-[11px] text-slate-500 truncate';
+                    emailEl.textContent = opt.email || '';
+                    left.appendChild(nameEl);
+                    if (opt.email) left.appendChild(emailEl);
+
+                    li.appendChild(left);
+                    if (opt.id === selectedId) {
+                        const check = document.createElement('span');
+                        check.className = 'text-brand-400 text-xs shrink-0';
+                        check.textContent = '✓';
+                        li.appendChild(check);
+                    }
+
+                    li.addEventListener('mousedown', e => {
+                        e.preventDefault();
+                        selectAssignee(opt);
+                    });
+                    assigneeList.appendChild(li);
+                });
+            }
+
+            assigneeTrigger.addEventListener('click', () => {
+                if (assigneeDropdown.classList.contains('hidden')) openDropdown();
+                else closeDropdown();
+            });
+
+            assigneeSearch.addEventListener('input', e => filterOptions(e.target.value));
+
+            assigneeSearch.addEventListener('keydown', e => {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredOptions.length > 0) {
+                        activeIdx = (activeIdx + 1) % filteredOptions.length;
+                        renderOptions();
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (filteredOptions.length > 0) {
+                        activeIdx = (activeIdx - 1 + filteredOptions.length) % filteredOptions.length;
+                        renderOptions();
+                    }
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (activeIdx >= 0 && filteredOptions[activeIdx]) {
+                        selectAssignee(filteredOptions[activeIdx]);
+                        assigneeTrigger.focus();
+                    }
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeDropdown();
+                    assigneeTrigger.focus();
+                }
+            });
+
+            document.addEventListener('click', e => {
+                if (!assigneePicker.contains(e.target)) closeDropdown();
+            });
+
+            (async function loadAssigneeOptions() {
+                try {
+                    const res = await fetch(`/Tasks/AssigneeOptions?meetingId=${encodeURIComponent(storedMeetingId)}`);
+                    const data = await res.json();
+                    assigneeOptions = (data.items || []).slice();
+
+                    if (isAutoGenerated && !initialAssigneeId) {
+                        assigneeOptions.unshift({
+                            id: '',
+                            fullName: 'Unassigned (pool)',
+                            email: '',
+                            isMe: false,
+                            isPool: true
+                        });
+                    } else if (initialAssigneeId && !assigneeOptions.some(o => o.id === initialAssigneeId)) {
+                        const display = formerName || formerEmail || initialAssigneeId;
+                        assigneeOptions.unshift({
+                            id: initialAssigneeId,
+                            fullName: `${display} (former member)`,
+                            email: formerEmail || '',
+                            isMe: false,
+                            isFormer: true
+                        });
+                    }
+
+                    const current = assigneeOptions.find(o => o.id === initialAssigneeId)
+                        || assigneeOptions.find(o => o.isMe)
+                        || assigneeOptions[0]
+                        || null;
+                    selectAssignee(current);
+                } catch {
+                    if (initialAssigneeId) {
+                        const display = formerName || formerEmail || initialAssigneeId;
+                        assigneeTriggerLabel.textContent = `${display} (former member)`;
+                    } else if (isAutoGenerated) {
+                        assigneeTriggerLabel.textContent = 'Unassigned (pool)';
+                    }
+                }
+            })();
         }
-
-        async function checkEmailServer() {
-            const email     = emailInput.value.trim();
-            const meetingId = meetingSelect?.value;
-            if (!email || !meetingId) return;
-
-            emailChecking = true;
-            emailSpinner.classList.remove('hidden');
-
-            try {
-                const res  = await fetch(
-                    `/Tasks/ValidateAssignee?email=${encodeURIComponent(email)}&meetingId=${meetingId}`);
-                const data = await res.json();
-                emailServerValid = data.valid;
-                if (data.valid) clearError(emailInput, emailError);
-                else            setError(emailInput, emailError, data.message);
-            } catch {
-                emailServerValid = true;
-            } finally {
-                emailChecking = false;
-                emailSpinner.classList.add('hidden');
-                updateSubmit();
-            }
-        }
-
-        function triggerEmailCheck() {
-            clearTimeout(emailCheckTimer);
-            const localOk = validateEmailLocal();
-            if (!localOk) { emailServerValid = false; updateSubmit(); return; }
-            const v = emailInput.value.trim();
-            if (!v) { emailServerValid = true; updateSubmit(); return; }
-            emailCheckTimer = setTimeout(checkEmailServer, 600);
-        }
-
-        emailInput.addEventListener('input', () => { emailTouched = true; triggerEmailCheck(); updateSubmit(); });
-        emailInput.addEventListener('blur',  () => { emailTouched = true; triggerEmailCheck(); });
-        meetingSelect?.addEventListener('change', () => { if (emailTouched && emailInput.value.trim()) triggerEmailCheck(); updateSubmit(); });
-        clearChk?.addEventListener('change', () => {
-            if (clearChk.checked) {
-                emailInput.value = '';
-                clearError(emailInput, emailError);
-                emailServerValid = true;
-            }
-            updateSubmit();
-        });
 
         // ════════════════════════════════════════════════
         //  SUBMIT GATE
@@ -512,18 +618,15 @@
         function updateSubmit() {
             const ok = isValidTitle()
                     && isValidDate()
-                    && validateEmailLocal()
-                    && emailServerValid
-                    && !emailChecking
                     && (editor.innerText || '').length <= 3000;
 
             submitBtn.disabled = !ok;
         }
 
         document.querySelector('form').addEventListener('submit', e => {
-            titleTouched = dateTouched = emailTouched = true;
+            titleTouched = dateTouched = true;
             syncDescription();
-            const ok = validateTitle() && validateDate() && validateEmailLocal() && emailServerValid;
+            const ok = validateTitle() && validateDate();
             if (!ok) { e.preventDefault(); e.stopPropagation(); }
         });
 

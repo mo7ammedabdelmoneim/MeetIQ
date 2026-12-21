@@ -27,10 +27,6 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
             RuleFor(x => x.UserId)
                 .NotEmpty().WithMessage("UserId is required");
 
-            RuleFor(x => x.AssigneeEmail)
-                .EmailAddress().WithMessage("Invalid email format")
-                .When(x => !string.IsNullOrEmpty(x.AssigneeEmail));
-
         }
     }
 }

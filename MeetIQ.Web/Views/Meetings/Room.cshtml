@@ -140,9 +140,9 @@
             @if (isHost)
             {
                 <!-- End for All -->
-                <button onclick="handleEnd()"
+                <button id="end-btn" onclick="handleEnd()"
                         class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500
-                               text-white text-xs font-semibold transition-colors">
+                               text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                     <i data-lucide="phone-off" class="w-3.5 h-3.5"></i>
                     End for All
                 </button>
@@ -167,6 +167,7 @@
         const antiForgeryToken = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
 
         let isEndingMeeting = false;
+        let isEndConfirmOpen = false;
 
         // ── Jitsi ───────────────────────────────────────────────────
         const api = new JitsiMeetExternalAPI(domain, {
@@ -443,9 +444,39 @@
         }
 
         async function handleEnd() {
-            isEndingMeeting = true;
-            await stopAndWaitForUpload();
-            document.getElementById('end-form').submit();
+            if (isEndingMeeting || isEndConfirmOpen) return;
+
+            isEndConfirmOpen = true;
+            const endBtn = document.getElementById('end-btn');
+            if (endBtn) endBtn.disabled = true;
+
+            try {
+                const message = isRecording
+                    ? 'This will end the meeting for everyone. Your active recording will be stopped and uploaded.'
+                    : 'This will end the meeting for everyone.';
+
+                const confirmed = typeof window.MeetIQConfirm === 'function'
+                    ? await window.MeetIQConfirm({
+                        title: 'End meeting?',
+                        text: message,
+                        icon: 'warning',
+                        confirmText: 'End meeting',
+                        cancelText: 'Stay',
+                        confirmColor: '#ef4444'
+                    })
+                    : window.confirm(message);
+
+                if (!confirmed) return;
+
+                isEndingMeeting = true;
+                await stopAndWaitForUpload();
+                document.getElementById('end-form').submit();
+            } finally {
+                isEndConfirmOpen = false;
+                if (!isEndingMeeting && endBtn) {
+                    endBtn.disabled = false;
+                }
+            }
         }
 
         function stopAndWaitForUpload() {

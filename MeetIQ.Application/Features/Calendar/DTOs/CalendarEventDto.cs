@@ -11,5 +11,9 @@
         public Guid? MeetingId { get; set; }
         public string? MeetingTitle { get; set; }
         public string OwnerId { get; set; } = string.Empty;
+        public string Kind { get; set; } = "event";
+        public bool ReadOnly { get; set; }
+        public string? Status { get; set; }
+        public string? SeriesName { get; set; }
     }
 }

@@ -175,6 +175,7 @@
         NotificationType.TaskDueSoon => "clock",
         NotificationType.TaskOverdue => "alert-triangle",
         NotificationType.TaskStatusChanged => "refresh-cw",
+        NotificationType.TaskUnassigned => "user-minus",
         NotificationType.NoteShared => "notebook-pen",
         NotificationType.FeedbackReceived => "flag",
         NotificationType.SystemAlert => "shield-alert",
@@ -197,7 +198,8 @@
         or NotificationType.TaskStatusChanged => "bg-emerald-950 border border-emerald-900/60",
 
         NotificationType.TaskDueSoon
-        or NotificationType.TaskOverdue => "bg-amber-950 border border-amber-900/60",
+        or NotificationType.TaskOverdue
+        or NotificationType.TaskUnassigned => "bg-amber-950 border border-amber-900/60",
 
         NotificationType.MeetingCancelled
         or NotificationType.MeetingEnded
@@ -222,7 +224,8 @@
         or NotificationType.TaskStatusChanged => "text-emerald-400",
 
         NotificationType.TaskDueSoon
-        or NotificationType.TaskOverdue => "text-amber-400",
+        or NotificationType.TaskOverdue
+        or NotificationType.TaskUnassigned => "text-amber-400",
 
         NotificationType.MeetingCancelled
         or NotificationType.MeetingEnded
