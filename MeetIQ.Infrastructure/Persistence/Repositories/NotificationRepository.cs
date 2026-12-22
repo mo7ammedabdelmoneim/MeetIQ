@@ -57,6 +57,21 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                 });
         }
 
+        public async Task MarkInvitationReceivedAsReadAsync(string userId, Guid invitationId)
+        {
+            await db.Query("Notifications")
+                .Where("UserId", userId)
+                .Where("Type", (int)Domain.Enums.NotificationType.InvitationReceived)
+                .Where("ReferenceId", invitationId)
+                .Where("IsRead", false)
+                .Where("IsDeleted", false)
+                .UpdateAsync(new
+                {
+                    IsRead = true,
+                    ReadAt = DateTime.UtcNow
+                });
+        }
+
         public async Task<NotificationDto?> GetByIdAsync(Guid id)
         {
             return await db.Query("Notifications")

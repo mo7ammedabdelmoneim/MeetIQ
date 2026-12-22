@@ -40,7 +40,7 @@ namespace MeetIQ.Web.Controllers
 
             var profile = await mediator.Send(new GetMyProfileQuery { UserId = CurrentUserId });
 
-            if (profile == null) return NotFound();
+            if (profile == null) throw new NotFoundException("Profile not found");
 
             ViewBag.UpdateModel = new UpdateProfileViewModel
             {

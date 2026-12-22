@@ -86,7 +86,7 @@ namespace MeetIQ.Web.Controllers
             }
             catch (NotFoundException)
             {
-                return NotFound();
+                throw;
             }
         }
 

@@ -8,6 +8,7 @@ namespace MeetIQ.Application.Interfaces.Repositories
         Task<List<NotificationDto>> GetUserNotificationsAsync(string userId, int page, int pageSize);
         Task<int> GetUnreadCountAsync(string userId);
         Task MarkAllAsReadAsync(string userId);
+        Task MarkInvitationReceivedAsReadAsync(string userId, Guid invitationId);
         Task<NotificationDto?> GetByIdAsync(Guid id);
     }
 }

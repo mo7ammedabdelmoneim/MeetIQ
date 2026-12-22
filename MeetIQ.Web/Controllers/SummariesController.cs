@@ -2,6 +2,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Summaries.Queries.GetSummariesQuery;
 using MeetIQ.Application.Features.Summaries.Queries.GetSummaryByIdQuery;
 using MeetIQ.Application.Interfaces.Repositories;
@@ -33,7 +34,7 @@ namespace MeetIQ.Web.Controllers
         {
             ViewData["Title"] = "AI Summary";
             var summary = await mediator.Send(new GetSummaryByIdQuery { SummaryId = id });
-            if (summary == null) return NotFound();
+            if (summary == null) throw new NotFoundException("Summary not found");
             if (!await meetingRepository.CanUserViewMeetingAsync(summary.MeetingId, CurrentUserId))
                 return Forbid();
             return View(summary);

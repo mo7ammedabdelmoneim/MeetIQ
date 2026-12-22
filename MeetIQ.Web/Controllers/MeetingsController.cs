@@ -140,7 +140,7 @@ namespace MeetIQ.Web.Controllers
                     TempData["Info"] = "Respond to the invitation to see the meeting details.";
                     return RedirectToAction(nameof(MyInvitations));
                 }
-                return NotFound();
+                throw new NotFoundException("Meeting not found");
             }
 
             ViewBag.IsHost = meeting.HostId == CurrentUserId;
@@ -269,9 +269,11 @@ namespace MeetIQ.Web.Controllers
 
             TempData["Success"] = response == InvitationStatus.Accepted
                 ? "Invitation accepted! You can now join the meeting."
-            : "Invitation declined.";
+                : "Invitation declined.";
 
-            return RedirectToAction(nameof(Details), new { id = meetingId });
+            return response == InvitationStatus.Accepted
+                ? RedirectToAction(nameof(Details), new { id = meetingId })
+                : RedirectToAction(nameof(MyInvitations));
         }
 
         [HttpGet]
@@ -293,7 +295,7 @@ namespace MeetIQ.Web.Controllers
         public async Task<IActionResult> Room(Guid id)
         {
             var meeting = await mediator.Send(new GetMeetingByIdQuery { MeetingId = id });
-            if (meeting == null) return NotFound();
+            if (meeting == null) throw new NotFoundException("Meeting not found");
 
             if (meeting.Status != MeetingStatus.InProgress)
             {
@@ -409,7 +411,7 @@ namespace MeetIQ.Web.Controllers
         public async Task<IActionResult> Transcribe(Guid meetingId)
         {
             var meeting = await mediator.Send(new GetMeetingByIdQuery { MeetingId = meetingId });
-            if (meeting == null) return NotFound();
+            if (meeting == null) throw new NotFoundException("Meeting not found");
 
             // Host only
             if (meeting.HostId != CurrentUserId)

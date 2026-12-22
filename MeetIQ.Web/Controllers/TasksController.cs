@@ -127,7 +127,7 @@ namespace MeetIQ.Web.Controllers
                 Id = id,
                 RequesterId = CurrentUserId
             });
-            if (task == null) return NotFound();
+            if (task == null) throw new NotFoundException("Task not found");
 
             if (!task.CanEdit)
                 throw new UnauthorizedException("You don't have permission to edit this task");

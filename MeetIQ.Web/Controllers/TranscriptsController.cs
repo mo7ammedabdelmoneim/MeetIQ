@@ -2,6 +2,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Transcripts.Queries.GetTranscriptByIdQuery;
 using MeetIQ.Application.Features.Transcripts.Queries.GetTranscriptsQuery;
 using MeetIQ.Application.Interfaces.Repositories;
@@ -33,7 +34,7 @@ namespace MeetIQ.Web.Controllers
         {
             ViewData["Title"] = "Transcript";
             var transcript = await mediator.Send(new GetTranscriptByIdQuery { TranscriptId = id });
-            if (transcript == null) return NotFound();
+            if (transcript == null) throw new NotFoundException("Transcript not found");
             if (!await meetingRepository.CanUserViewTranscriptAsync(transcript.MeetingId, CurrentUserId))
                 return Forbid();
             return View(transcript);
