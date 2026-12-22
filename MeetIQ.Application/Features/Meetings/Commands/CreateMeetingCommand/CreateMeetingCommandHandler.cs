@@ -55,16 +55,19 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand
 
             var jitsiRoomId = $"meetiq-{slug}-{Guid.NewGuid().ToString("N")[..8]}";
 
+            var now = DateTime.UtcNow;
+
             var meeting = new Meeting
             {
                 Id = Guid.NewGuid(),
                 Title = request.Title,
                 JitsiRoomId = jitsiRoomId,
-                ScheduledAt = request.ScheduledAt,
-                Status = MeetingStatus.Scheduled,
+                ScheduledAt = request.StartImmediately ? now : request.ScheduledAt,
+                StartedAt = request.StartImmediately ? now : null,
+                Status = request.StartImmediately ? MeetingStatus.InProgress : MeetingStatus.Scheduled,
                 HostId = request.HostId,
                 SeriesId = request.SeriesId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = now
             };
 
             await meetingRepository.AddAsync(meeting);

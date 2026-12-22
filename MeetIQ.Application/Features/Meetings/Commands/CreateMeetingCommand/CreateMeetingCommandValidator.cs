@@ -12,7 +12,8 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand
                 .MaximumLength(200).WithMessage("Title cannot exceed 200 characters");
 
             RuleFor(x => x.ScheduledAt)
-                .GreaterThan(DateTime.UtcNow).WithMessage("Meeting must be scheduled in the future");
+                .GreaterThan(DateTime.UtcNow).WithMessage("Meeting must be scheduled in the future")
+                .When(x => !x.StartImmediately);
 
             RuleFor(x => x.HostId)
                 .NotEmpty().WithMessage("HostId is required");

@@ -38,6 +38,8 @@ namespace MeetIQ.Application.Features.Tasks.Commands.ChangeTaskStatusCommand
             task.Status = request.Status;
 
             taskRepository.Update(task);
+            if (task.Status == Domain.Enums.TaskStatus.Done)
+                await taskRepository.CancelPendingReleaseRequestsAsync(task.Id, cancellationToken);
             await taskRepository.SaveChangesAsync();
 
             await taskLiveUpdateService.QueueTaskUpdatedAsync(

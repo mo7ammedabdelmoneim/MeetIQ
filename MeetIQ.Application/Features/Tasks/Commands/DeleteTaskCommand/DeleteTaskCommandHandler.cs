@@ -40,6 +40,7 @@ namespace MeetIQ.Application.Features.Tasks.Commands.DeleteTaskCommand
             task.DeletedAt = DateTime.UtcNow;
 
             repo.Update(task);
+            await repo.CancelPendingReleaseRequestsAsync(task.Id, cancellationToken);
             await repo.SaveChangesAsync();
 
             await taskLiveUpdateService.QueueTaskUpdatedAsync(

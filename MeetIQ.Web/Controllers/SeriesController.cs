@@ -3,6 +3,7 @@ using FluentValidation;
 using MediatR;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Series.Commands.CreateSeriesCommand;
+using MeetIQ.Application.Features.Series.Commands.DeleteSeriesCommand;
 using MeetIQ.Application.Features.Series.Commands.InviteToSeriesCommand;
 using MeetIQ.Application.Features.Series.Commands.LeaveSeriesCommand;
 using MeetIQ.Application.Features.Series.Commands.RemoveSeriesMemberCommand;
@@ -174,6 +175,27 @@ namespace MeetIQ.Web.Controllers
                 });
 
                 TempData["Success"] = "You have left the series.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Details), new { id = seriesId });
+            }
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(Guid seriesId)
+        {
+            try
+            {
+                await mediator.Send(new DeleteSeriesCommand
+                {
+                    SeriesId = seriesId,
+                    RequesterId = CurrentUserId
+                });
+
+                TempData["Success"] = "Series deleted successfully.";
                 return RedirectToAction(nameof(Index));
             }
             catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)

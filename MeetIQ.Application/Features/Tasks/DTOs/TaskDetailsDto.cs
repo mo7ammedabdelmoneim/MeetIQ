@@ -22,6 +22,10 @@
         public bool CanChangeStatus { get; set; }
         public bool CanClaim { get; set; }
         public bool CanRelease { get; set; }
+        public bool HasPendingReleaseRequest { get; set; }
+        public Guid? PendingReleaseRequestId { get; set; }
+        public string? ReleaseRequestedByName { get; set; }
+        public bool CanRespondToReleaseRequest { get; set; }
         public bool IsReadOnly { get; set; }
     }
 }

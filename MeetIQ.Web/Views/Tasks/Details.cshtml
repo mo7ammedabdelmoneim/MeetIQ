@@ -75,6 +75,14 @@
                             Unassigned (pool)
                         </span>
                     }
+                    @if (Model.HasPendingReleaseRequest)
+                    {
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
+                                     bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold">
+                            <i data-lucide="clock" class="w-3 h-3"></i>
+                            Release Pending Approval
+                        </span>
+                    }
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     @if (Model.CanClaim)
@@ -92,9 +100,9 @@
                     @if (Model.CanRelease)
                     {
                         <form asp-action="Release" asp-controller="Tasks" asp-route-id="@Model.Id" method="post" class="inline"
-                              data-confirm-title="Release task?"
-                              data-confirm-text="Release this task? It will go back to its creator or the series pool."
-                              data-confirm-ok="Release"
+                              data-confirm-title="Request task release?"
+                              data-confirm-text="Send a release request to the task creator or series owner for approval?"
+                              data-confirm-ok="Send Request"
                               data-confirm-cancel="Cancel"
                               data-confirm-color="#f59e0b">
                             @Html.AntiForgeryToken()
@@ -103,7 +111,7 @@
                                            border border-amber-500/25 hover:border-amber-500/50
                                            text-amber-400 text-xs font-semibold rounded-lg transition-colors shrink-0">
                                 <i data-lucide="corner-up-left" class="w-3.5 h-3.5"></i>
-                                Release
+                                Request Release
                             </button>
                         </form>
                     }
@@ -120,6 +128,40 @@
             </div>
 
             <h1 class="text-2xl font-semibold text-white tracking-tight mb-3">@Model.Title</h1>
+
+            @if (Model.CanRespondToReleaseRequest && Model.PendingReleaseRequestId.HasValue)
+            {
+                <div class="mb-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 text-sm text-amber-200">
+                        <i data-lucide="corner-up-left" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                        <span>
+                            <strong>@(Model.ReleaseRequestedByName ?? "Assignee")</strong> requested to release this task.
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <form asp-action="RespondToReleaseRequest" asp-controller="Tasks" method="post" class="inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="requestId" value="@Model.PendingReleaseRequestId.Value" />
+                            <input type="hidden" name="accept" value="true" />
+                            <button type="submit"
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors">
+                                Accept
+                            </button>
+                        </form>
+                        <form asp-action="RespondToReleaseRequest" asp-controller="Tasks" method="post" class="inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="requestId" value="@Model.PendingReleaseRequestId.Value" />
+                            <input type="hidden" name="accept" value="false" />
+                            <button type="submit"
+                                    class="px-3 py-1.5 rounded-lg bg-surface-border hover:bg-surface-hover text-slate-300 text-xs font-semibold transition-colors">
+                                Decline
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
 
             @if (!string.IsNullOrWhiteSpace(Model.Description))
             {

@@ -22,6 +22,7 @@ namespace MeetIQ.Infrastructure.Persistence
         public DbSet<NoteTag> NoteTags { get; set; }
         public DbSet<Tag> Tags { get; set; }
         public DbSet<TaskItem>  TaskItems { get; set; }
+        public DbSet<TaskReleaseRequest> TaskReleaseRequests { get; set; }
         public DbSet<Notification>  Notifications { get; set; }
         public DbSet<MeetingSeries> MeetingSeries { get; set; }
         public DbSet<SeriesMember> SeriesMembers { get; set; }
@@ -40,6 +41,7 @@ namespace MeetIQ.Infrastructure.Persistence
             builder.ApplyConfiguration(new NotificationConfiguration());
             builder.ApplyConfiguration(new MeetingInvitationConfiguration());
             builder.ApplyConfiguration(new TaskItemConfiguration());
+            builder.ApplyConfiguration(new TaskReleaseRequestConfiguration());
             builder.ApplyConfiguration(new MeetingSeriesConfiguration());
             builder.ApplyConfiguration(new SeriesMemberConfiguration());
             builder.ApplyConfiguration(new SeriesInvitationConfiguration());

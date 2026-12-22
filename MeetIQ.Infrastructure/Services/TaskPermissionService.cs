@@ -44,6 +44,7 @@ namespace MeetIQ.Infrastructure.Services
                     MeetingId: null,
                     CanRequesterViewMeeting: false,
                     SeriesId: null,
+                    SeriesOwnerId: null,
                     RequesterIsActiveMember: false,
                     AssigneeId: assigneeId,
                     AssigneeIsActiveUser: isActiveUser,
@@ -58,6 +59,7 @@ namespace MeetIQ.Infrastructure.Services
             MeetingRepository.ApplyMeetingViewerFilter(query, db, requesterId, meetingAlias: "m");
 
             var row = await query
+                .LeftJoin("MeetingSeries as ms", "ms.Id", "m.SeriesId")
                 .LeftJoin("SeriesMembers as smReq", j => j
                     .On("smReq.SeriesId", "m.SeriesId")
                     .Where("smReq.UserId", requesterId))
@@ -73,7 +75,7 @@ namespace MeetIQ.Infrastructure.Services
                 .LeftJoin("AspNetUsers as uAssMember", j => j
                     .On("uAssMember.Id", "smAss.UserId")
                     .Where("uAssMember.IsActive", true))
-                .Select("m.SeriesId")
+                .Select("m.SeriesId", "ms.OwnerId as SeriesOwnerId")
                 .SelectRaw("CASE WHEN uReq.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS RequesterIsActiveMember")
                 .SelectRaw("CASE WHEN uAss.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS AssigneeIsActiveUser")
                 .SelectRaw("CASE WHEN uAssMember.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS AssigneeIsActiveMember")
@@ -87,6 +89,7 @@ namespace MeetIQ.Infrastructure.Services
                 MeetingId: meetingId,
                 CanRequesterViewMeeting: true,
                 SeriesId: row.SeriesId,
+                SeriesOwnerId: row.SeriesOwnerId,
                 RequesterIsActiveMember: row.RequesterIsActiveMember,
                 AssigneeId: assigneeId,
                 AssigneeIsActiveUser: row.AssigneeIsActiveUser,
@@ -136,6 +139,7 @@ namespace MeetIQ.Infrastructure.Services
                 .SelectRaw("CASE WHEN uCreator.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS CreatorIsActiveMember")
                 .SelectRaw("CASE WHEN uAssignee.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS AssigneeIsActiveMember")
                 .SelectRaw("CASE WHEN uReq.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS RequesterIsActiveMember")
+                .SelectRaw("CASE WHEN EXISTS (SELECT 1 FROM TaskReleaseRequests trr WHERE trr.TaskId = t.Id AND trr.Status = 0) THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS HasPendingReleaseRequest")
                 .FirstOrDefaultAsync<TaskRow>(cancellationToken: cancellationToken);
 
             if (row is null)
@@ -153,7 +157,8 @@ namespace MeetIQ.Infrastructure.Services
                 SeriesOwnerIsActive: row.SeriesOwnerIsActive,
                 CreatorIsActiveMember: row.CreatorIsActiveMember,
                 AssigneeIsActiveMember: row.AssigneeIsActiveMember,
-                RequesterIsActiveMember: row.RequesterIsActiveMember);
+                RequesterIsActiveMember: row.RequesterIsActiveMember,
+                HasPendingReleaseRequest: row.HasPendingReleaseRequest);
         }
 
         private sealed class TaskRow
@@ -169,11 +174,13 @@ namespace MeetIQ.Infrastructure.Services
             public bool CreatorIsActiveMember { get; set; }
             public bool AssigneeIsActiveMember { get; set; }
             public bool RequesterIsActiveMember { get; set; }
+            public bool HasPendingReleaseRequest { get; set; }
         }
 
         private sealed class AssignRow
         {
             public Guid? SeriesId { get; set; }
+            public string? SeriesOwnerId { get; set; }
             public bool RequesterIsActiveMember { get; set; }
             public bool AssigneeIsActiveUser { get; set; }
             public bool AssigneeIsActiveMember { get; set; }

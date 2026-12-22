@@ -29,6 +29,10 @@
         TaskDueSoon = 31,
         TaskOverdue = 32,
         TaskStatusChanged = 33,
+        TaskUnassigned = 34,
+        TaskReleaseRequested = 35,
+        TaskReleaseApproved = 36,
+        TaskReleaseDeclined = 37,
 
         // Notes
         NoteShared = 40,
@@ -40,7 +44,5 @@
         // Series
         SeriesInvitation = 60,
         SeriesInvitationResponse = 61,
-
-        TaskUnassigned = 34,
     }
 }

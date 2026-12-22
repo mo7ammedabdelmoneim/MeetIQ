@@ -21,6 +21,7 @@ namespace MeetIQ.Application.Features.Tasks.DTOs
         public bool CanChangeStatus { get; set; }
         public bool CanClaim { get; set; }
         public bool CanRelease { get; set; }
+        public bool HasPendingReleaseRequest { get; set; }
         public bool IsReadOnly { get; set; }
     }
 }

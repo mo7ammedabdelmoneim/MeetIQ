@@ -40,13 +40,14 @@ namespace MeetIQ.Application.Features.Tasks.Queries.GetAssigneeOptionsQuery
                     var meeting = await meetingRepository.GetAsync(m => m.Id == request.MeetingId.Value);
                     if (meeting?.SeriesId != null)
                     {
+                        var series = await seriesRepository.GetAsync(s => s.Id == meeting.SeriesId.Value);
                         var (allowed, _) = await permissionService.CheckAssignToAsync(
                             request.RequesterId,
                             request.MeetingId,
                             null,
                             cancellationToken);
 
-                        if (allowed)
+                        if (allowed && series != null && series.OwnerId == request.RequesterId)
                         {
                             var members = await seriesRepository.GetActiveMembersAsync(
                                 meeting.SeriesId.Value,

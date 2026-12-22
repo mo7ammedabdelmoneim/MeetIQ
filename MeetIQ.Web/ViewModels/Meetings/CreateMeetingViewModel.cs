@@ -17,6 +17,8 @@ namespace MeetIQ.Web.ViewModels.Meetings
         [Display(Name = "Series")]
         public Guid? SeriesId { get; set; }
 
+        public bool StartNow { get; set; } = false;
+
         public List<SeriesListItemDto> AvailableSeries { get; set; } = new();
     }
 }

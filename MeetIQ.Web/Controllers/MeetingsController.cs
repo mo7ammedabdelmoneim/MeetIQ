@@ -92,20 +92,28 @@ namespace MeetIQ.Web.Controllers
 
 
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(bool startNow = false, Guid? seriesId = null)
         {
-            ViewData["Title"] = "New Meeting";
+            ViewData["Title"] = startNow ? "Start Meeting Now" : "New Meeting";
             var series = await mediator.Send(new GetMySeriesQuery { UserId = CurrentUserId });
-            return View(new CreateMeetingViewModel { AvailableSeries = series });
+            return View(new CreateMeetingViewModel
+            {
+                StartNow = startNow,
+                SeriesId = seriesId,
+                AvailableSeries = series
+            });
         }
 
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateMeetingViewModel model)
         {
+            if (model.StartNow)
+                ModelState.Remove(nameof(model.ScheduledAt));
+
             if (!ModelState.IsValid)
             {
-                ViewData["Title"] = "New Meeting";
+                ViewData["Title"] = model.StartNow ? "Start Meeting Now" : "New Meeting";
                 model.AvailableSeries = await mediator.Send(new GetMySeriesQuery { UserId = CurrentUserId });
                 return View(model);
             }
@@ -113,13 +121,36 @@ namespace MeetIQ.Web.Controllers
             var id = await mediator.Send(new CreateMeetingCommand
             {
                 Title = model.Title,
-                ScheduledAt = model.ScheduledAt.ToUniversalTime(),
+                ScheduledAt = model.StartNow ? DateTime.UtcNow : model.ScheduledAt.ToUniversalTime(),
                 HostId = CurrentUserId,
-                SeriesId = model.SeriesId
+                SeriesId = model.SeriesId,
+                StartImmediately = model.StartNow
             });
+
+            if (model.StartNow)
+                return RedirectToAction(nameof(Room), new { id });
 
             TempData["Success"] = "Meeting created successfully.";
             return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> StartNow(string? title = null, Guid? seriesId = null)
+        {
+            var resolvedTitle = string.IsNullOrWhiteSpace(title)
+                ? $"Instant Meeting — {DateTime.Now:MMM d, h:mm tt}"
+                : title.Trim();
+
+            var id = await mediator.Send(new CreateMeetingCommand
+            {
+                Title = resolvedTitle,
+                ScheduledAt = DateTime.UtcNow,
+                HostId = CurrentUserId,
+                SeriesId = seriesId,
+                StartImmediately = true
+            });
+
+            return RedirectToAction(nameof(Room), new { id });
         }
 
 

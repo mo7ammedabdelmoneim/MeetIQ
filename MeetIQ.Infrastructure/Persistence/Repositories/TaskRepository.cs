@@ -199,6 +199,7 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                 .SelectRaw("CASE WHEN uCreator.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS CreatorIsActiveMember")
                 .SelectRaw("CASE WHEN uAssignee.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS AssigneeIsActiveMember")
                 .SelectRaw("CASE WHEN uReq.Id IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS RequesterIsActiveMember")
+                .SelectRaw("CASE WHEN EXISTS (SELECT 1 FROM TaskReleaseRequests trr WHERE trr.TaskId = t.Id AND trr.Status = 0) THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS HasPendingReleaseRequest")
                 .GetAsync<TaskListRow>();
 
             var items = rows.Select(r =>
@@ -215,7 +216,8 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                     SeriesOwnerIsActive: r.SeriesOwnerIsActive,
                     CreatorIsActiveMember: r.CreatorIsActiveMember,
                     AssigneeIsActiveMember: r.AssigneeIsActiveMember,
-                    RequesterIsActiveMember: r.RequesterIsActiveMember));
+                    RequesterIsActiveMember: r.RequesterIsActiveMember,
+                    HasPendingReleaseRequest: r.HasPendingReleaseRequest));
 
                 return new TaskListItemDto
                 {
@@ -235,6 +237,7 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                     CanChangeStatus = perms.CanChangeStatus,
                     CanClaim = perms.CanClaim,
                     CanRelease = perms.CanRelease,
+                    HasPendingReleaseRequest = r.HasPendingReleaseRequest,
                     IsReadOnly = perms.IsReadOnly
                 };
             }).ToList();
@@ -279,6 +282,7 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
             public bool CreatorIsActiveMember { get; set; }
             public bool AssigneeIsActiveMember { get; set; }
             public bool RequesterIsActiveMember { get; set; }
+            public bool HasPendingReleaseRequest { get; set; }
         }
 
         public async Task<bool> TryClaimAsync(Guid taskId, string userId, CancellationToken cancellationToken = default)
@@ -422,6 +426,57 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                 .CountAsync<int>();
 
             return count > 0;
+        }
+
+        public Task<TaskReleaseRequest?> GetPendingReleaseRequestByTaskIdAsync(
+            Guid taskId,
+            CancellationToken cancellationToken = default)
+        {
+            return context.TaskReleaseRequests
+                .Include(r => r.RequestedBy)
+                .FirstOrDefaultAsync(
+                    r => r.TaskId == taskId && r.Status == TaskReleaseRequestStatus.Pending,
+                    cancellationToken);
+        }
+
+        public Task<TaskReleaseRequest?> GetReleaseRequestByIdAsync(
+            Guid requestId,
+            CancellationToken cancellationToken = default)
+        {
+            return context.TaskReleaseRequests
+                .Include(r => r.RequestedBy)
+                .FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+        }
+
+        public async Task AddReleaseRequestAsync(
+            TaskReleaseRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            await context.TaskReleaseRequests.AddAsync(request, cancellationToken);
+        }
+
+        public void UpdateReleaseRequest(TaskReleaseRequest request)
+        {
+            context.TaskReleaseRequests.Update(request);
+        }
+
+        public async Task CancelPendingReleaseRequestsAsync(
+            Guid taskId,
+            CancellationToken cancellationToken = default)
+        {
+            var pending = await context.TaskReleaseRequests
+                .Where(r => r.TaskId == taskId && r.Status == TaskReleaseRequestStatus.Pending)
+                .ToListAsync(cancellationToken);
+
+            if (pending.Count == 0)
+                return;
+
+            var now = DateTime.UtcNow;
+            foreach (var req in pending)
+            {
+                req.Status = TaskReleaseRequestStatus.Cancelled;
+                req.RespondedAt = now;
+            }
         }
     }
 }

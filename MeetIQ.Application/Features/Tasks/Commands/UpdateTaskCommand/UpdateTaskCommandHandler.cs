@@ -103,6 +103,11 @@ namespace MeetIQ.Application.Features.Tasks.Commands.UpdateTaskCommand
             }
 
             taskRepository.Update(task);
+            if (!string.Equals(task.AssigneeId, previousAssigneeId, StringComparison.Ordinal) ||
+                task.Status == Domain.Enums.TaskStatus.Done)
+            {
+                await taskRepository.CancelPendingReleaseRequestsAsync(task.Id, cancellationToken);
+            }
             await taskRepository.SaveChangesAsync();
 
             if (!string.IsNullOrEmpty(task.AssigneeId) &&

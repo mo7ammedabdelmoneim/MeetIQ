@@ -7,6 +7,7 @@ using MeetIQ.Application.Features.Tasks.Commands.ClaimTaskCommand;
 using MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand;
 using MeetIQ.Application.Features.Tasks.Commands.DeleteTaskCommand;
 using MeetIQ.Application.Features.Tasks.Commands.ReleaseTaskCommand;
+using MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequestCommand;
 using MeetIQ.Application.Features.Tasks.Commands.UpdateTaskCommand;
 using MeetIQ.Application.Features.Tasks.DTOs;
 using MeetIQ.Application.Features.Tasks.Queries.GetAssigneeOptionsQuery;
@@ -228,14 +229,34 @@ namespace MeetIQ.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Release(Guid id)
         {
-            await mediator.Send(new ReleaseTaskCommand
+            var releasedDirectly = await mediator.Send(new ReleaseTaskCommand
             {
                 TaskId = id,
                 RequesterId = CurrentUserId
             });
 
-            TempData["Success"] = "Task released.";
-            return RedirectToAction(nameof(Index));
+            TempData["Success"] = releasedDirectly
+                ? "Task released."
+                : "Release request sent for approval.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RespondToReleaseRequest(Guid id, Guid requestId, bool accept)
+        {
+            await mediator.Send(new RespondToTaskReleaseRequestCommand
+            {
+                TaskId = id,
+                RequestId = requestId,
+                RequesterId = CurrentUserId,
+                Accept = accept
+            });
+
+            TempData["Success"] = accept
+                ? "Release request approved."
+                : "Release request declined.";
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         [HttpPost]

@@ -350,6 +350,21 @@
         </div>
 
         <div class="p-4 space-y-2">
+            <form asp-controller="Meetings" asp-action="StartNow" method="post" class="mb-0">
+                @Html.AntiForgeryToken()
+                <button type="submit"
+                        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-hover transition-colors group text-left">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-900/40 flex items-center justify-center shrink-0">
+                        <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    </div>
+                    <span class="text-sm text-slate-300 group-hover:text-white transition-colors flex-1">
+                        Start Meeting Now
+                    </span>
+                    <i data-lucide="chevron-right"
+                       class="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400 transition-colors"></i>
+                </button>
+            </form>
+
             @{
                 var actions = new[]
                 {
