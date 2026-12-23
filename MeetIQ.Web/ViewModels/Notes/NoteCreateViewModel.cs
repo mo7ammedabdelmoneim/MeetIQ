@@ -10,9 +10,14 @@ namespace MeetIQ.Web.ViewModels.Notes
 
         public string Content { get; set; } = string.Empty;
 
+        [Display(Name = "Meeting")]
         public Guid? MeetingId { get; set; }
+
+        [Display(Name = "Calendar Event")]
         public Guid? CalendarEventId { get; set; }
 
+        [Display(Name = "Tags")]
+        [Required(ErrorMessage = "Please add at least one tag.")]
         public string TagsInput { get; set; } = string.Empty;
 
         public IEnumerable<SelectOption> Meetings { get; set; } = [];

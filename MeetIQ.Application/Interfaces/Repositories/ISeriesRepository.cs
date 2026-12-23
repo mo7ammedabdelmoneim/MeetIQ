@@ -12,6 +12,7 @@ namespace MeetIQ.Application.Interfaces.Repositories
         Task<List<AssigneeOptionDto>> GetActiveMembersAsync(Guid seriesId, CancellationToken cancellationToken = default);
         void RemoveMember(SeriesMember member);
         Task<bool> IsMemberAsync(Guid seriesId, string userId);
+        Task<bool> IsActiveMemberAsync(Guid seriesId, string userId, CancellationToken cancellationToken = default);
         Task<(string Id, string FullName, string Email)?> FindActiveUserByEmailAsync(string email);
         Task<SeriesInvitation?> GetInvitationAsync(Guid seriesId, string invitedUserId);
         Task<SeriesInvitation?> GetInvitationByIdAsync(Guid invitationId);

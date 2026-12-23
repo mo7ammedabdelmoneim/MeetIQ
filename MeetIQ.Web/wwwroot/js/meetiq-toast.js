@@ -121,4 +121,56 @@
     };
 
     window.MeetIQConfirm = confirmAction;
+
+    // Shared client fetch error handler: ensures same-origin fetch requests
+    // identify as AJAX and automatically surfaces JSON error messages as toasts.
+    if (typeof window.fetch === 'function' && !window.fetch.__meetiqWrapped) {
+        const originalFetch = window.fetch.bind(window);
+        const wrappedFetch = async function (input, init) {
+            const reqUrl = typeof input === 'string' ? input : (input && input.url) || '';
+            let isSameOrigin = true;
+            try {
+                isSameOrigin = new URL(reqUrl, window.location.origin).origin === window.location.origin;
+            } catch {
+                isSameOrigin = false;
+            }
+
+            let nextInit = init ? { ...init } : {};
+            const headers = new Headers(
+                init?.headers || (input instanceof Request ? input.headers : undefined)
+            );
+            const isSilent = headers.get('X-MeetIQ-Silent') === '1';
+            if (isSilent) {
+                headers.delete('X-MeetIQ-Silent');
+            }
+
+            if (isSameOrigin && !headers.has('X-Requested-With')) {
+                headers.set('X-Requested-With', 'XMLHttpRequest');
+            }
+
+            nextInit.headers = headers;
+
+            const response = await originalFetch(input, nextInit);
+
+            if (!response.ok && !isSilent && isSameOrigin) {
+                const contentType = response.headers.get('Content-Type') || '';
+                if (contentType.includes('application/json')) {
+                    try {
+                        const payload = await response.clone().json();
+                        const errMsg = payload?.message || payload?.error;
+                        if (errMsg) {
+                            show('error', errMsg);
+                            response.__meetiqToasted = true;
+                        }
+                    } catch {
+                        // Ignore malformed JSON error bodies
+                    }
+                }
+            }
+
+            return response;
+        };
+        wrappedFetch.__meetiqWrapped = true;
+        window.fetch = wrappedFetch;
+    }
 })(window);

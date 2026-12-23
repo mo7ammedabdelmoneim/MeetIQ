@@ -32,6 +32,11 @@ namespace MeetIQ.Infrastructure.Persistence.Configurations
 
             builder.HasIndex(r => new { r.TaskId, r.Status });
 
+            builder.HasIndex(r => r.TaskId)
+                .IsUnique()
+                .HasFilter("[Status] = 0")
+                .HasDatabaseName("IX_TaskReleaseRequests_TaskId_Pending");
+
             builder.ToTable("TaskReleaseRequests");
         }
     }

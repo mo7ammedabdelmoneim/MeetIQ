@@ -12,7 +12,10 @@ namespace MeetIQ.Web.ViewModels.Tasks
         public TaskPriority Priority { get; set; }
 
         [DataType(DataType.Date)]
+        [Display(Name = "Due Date")]
         public DateTime? DueDate { get; set; }
+
+        [Display(Name = "Meeting")]
         public Guid? MeetingId { get; set; }
 
         public List<MeetingSelectDto> Meetings { get; set; } = new();

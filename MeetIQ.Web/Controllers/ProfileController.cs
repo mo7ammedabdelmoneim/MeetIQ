@@ -77,7 +77,8 @@ namespace MeetIQ.Web.Controllers
 
             // refresh the auth cookie so sidebar shows new name/avatar
             var user = await userManager.FindByIdAsync(CurrentUserId);
-            await signInManager.RefreshSignInAsync(user);
+            if (user != null)
+                await signInManager.RefreshSignInAsync(user);
 
             TempData["Success"] = "Profile updated successfully.";
             return RedirectToAction(nameof(Index));

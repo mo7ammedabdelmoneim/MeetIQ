@@ -24,5 +24,6 @@ namespace MeetIQ.Application.Interfaces.Repositories
         Task AddReleaseRequestAsync(TaskReleaseRequest request, CancellationToken cancellationToken = default);
         void UpdateReleaseRequest(TaskReleaseRequest request);
         Task CancelPendingReleaseRequestsAsync(Guid taskId, CancellationToken cancellationToken = default);
+        Task CancelPendingReleaseRequestsForSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
     }
 }

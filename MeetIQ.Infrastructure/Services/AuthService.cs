@@ -42,7 +42,7 @@ namespace MeetIQ.Infrastructure.Services
             var result = await _userManager.CreateAsync(user, dto.Password);
 
             if (!result.Succeeded)
-                throw new Exception(string.Join(", ", result.Errors.Select(e => e.Description)));
+                throw new BadRequestException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
             if (await roleManager.RoleExistsAsync(Roles.User))
             {
@@ -65,14 +65,14 @@ namespace MeetIQ.Infrastructure.Services
 
             var user = await _userManager.FindByEmailAsync(dto.Email);
             if (user == null)
-                throw new BadRequestException("Invalid email or password");
+                throw new BadRequestException("Invalid email or password.");
 
             var isValid = await _userManager.CheckPasswordAsync(user, dto.Password);
             if (!isValid)
-                throw new BadRequestException("Invalid email or password");
+                throw new BadRequestException("Invalid email or password.");
 
             if (!user.IsActive)
-                throw new BadRequestException("Inactive email");
+                throw new BadRequestException("Your account has been disabled. Please contact support.");
 
             await _signInManager.SignInAsync(user, isPersistent: dto.RememberMe);
 
@@ -102,7 +102,7 @@ namespace MeetIQ.Infrastructure.Services
                     throw new NotFoundException("User not found");
 
                 if (!existingUser.IsActive)
-                    throw new BadRequestException("Inactive email");
+                    throw new BadRequestException("Your account has been disabled. Please contact support.");
 
                 return new AuthResponse
                 {
@@ -151,7 +151,7 @@ namespace MeetIQ.Infrastructure.Services
                 var addLoginResult = await _userManager.AddLoginAsync(user, info);
 
                 if (!addLoginResult.Succeeded)
-                    throw new Exception(string.Join(", ", addLoginResult.Errors.Select(e => e.Description)));
+                    throw new BadRequestException(string.Join(", ", addLoginResult.Errors.Select(e => e.Description)));
             }
 
             await _signInManager.SignInAsync(user, isPersistent: false);

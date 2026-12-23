@@ -688,6 +688,11 @@ namespace MeetIQ.Infrastructure.Migrations
 
                     b.HasIndex("RespondedByUserId");
 
+                    b.HasIndex("TaskId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TaskReleaseRequests_TaskId_Pending")
+                        .HasFilter("[Status] = 0");
+
                     b.HasIndex("TaskId", "Status");
 
                     b.ToTable("TaskReleaseRequests", (string)null);

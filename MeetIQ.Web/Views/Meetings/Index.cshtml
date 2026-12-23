@@ -388,13 +388,6 @@
             </div>
         }
         <div class="sm:hidden ml-auto flex items-center gap-2">
-            <form asp-action="StartNow" method="post" class="mb-0">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn-sm" style="background:var(--success);color:#fff;border:none;border-radius:8px;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-weight:600;cursor:pointer;">
-                    <i data-lucide="zap" style="width:14px;height:14px;"></i>
-                    Start Now
-                </button>
-            </form>
             <a asp-action="Create" class="btn-primary btn-sm">
                 <i data-lucide="video" style="width:14px;height:14px;"></i>
                 New Meeting

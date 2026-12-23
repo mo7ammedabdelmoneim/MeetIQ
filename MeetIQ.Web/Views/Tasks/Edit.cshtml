@@ -572,6 +572,7 @@
             (async function loadAssigneeOptions() {
                 try {
                     const res = await fetch(`/Tasks/AssigneeOptions?meetingId=${encodeURIComponent(storedMeetingId)}`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
                     const data = await res.json();
                     assigneeOptions = (data.items || []).slice();
 

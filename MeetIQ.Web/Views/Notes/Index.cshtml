@@ -99,6 +99,7 @@
                 const res = await fetch(`${location.pathname}?${params}`, {
                     headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const html = await res.text();
                 document.getElementById('notes-grid').innerHTML = html;
 

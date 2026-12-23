@@ -100,6 +100,7 @@
                     @if (Model.CanRelease)
                     {
                         <form asp-action="Release" asp-controller="Tasks" asp-route-id="@Model.Id" method="post" class="inline"
+                              data-disable-on-submit="true"
                               data-confirm-title="Request task release?"
                               data-confirm-text="Send a release request to the task creator or series owner for approval?"
                               data-confirm-ok="Send Request"
@@ -465,7 +466,11 @@
                     body: new URLSearchParams({ taskId: TASK_ID, status: statusVal }),
                 });
 
-                if (!res.ok) throw new Error();
+                if (!res.ok) {
+                    const err = new Error();
+                    err.alreadyToasted = Boolean(res.__meetiqToasted);
+                    throw err;
+                }
 
                 const badge = document.getElementById('status-badge');
                 const meta = STATUS_META[statusKey] ?? { cls: '', label: statusLabel };
@@ -483,8 +488,10 @@
                 });
 
                 window.MeetIQToast?.success('Status updated to ' + statusLabel);
-            } catch {
-                window.MeetIQToast?.error('Failed to update status');
+            } catch (err) {
+                if (!err?.alreadyToasted) {
+                    window.MeetIQToast?.error('Failed to update status');
+                }
                 btn.disabled = false;
             } finally {
                 spinner.classList.add('hidden');

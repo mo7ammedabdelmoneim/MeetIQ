@@ -1,4 +1,6 @@
-﻿using MediatR;
+﻿using FluentValidation;
+using MediatR;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Auth.Commands.ExternalLoginCommand;
 using MeetIQ.Application.Features.Auth.Commands.LoginCommand;
 using MeetIQ.Application.Features.Auth.Commands.RegisterCommand;
@@ -44,16 +46,26 @@ namespace MeetIQ.Web.Controllers
 
                 return RedirectAfterAuth(returnUrl);
             }
-            catch (Exception ex)
+            catch (ValidationException ex)
+            {
+                AddValidationErrorsToModelState(ex);
+                return View(dto);
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
             {
                 ModelState.AddModelError("", ex.Message);
+                return View(dto);
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError("", "Something went wrong. Please try again.");
                 return View(dto);
             }
         }
 
 
 
-        
+
         //  Login 
         [HttpGet]
         public IActionResult Login(string? returnUrl = null)
@@ -77,10 +89,39 @@ namespace MeetIQ.Web.Controllers
 
                 return RedirectAfterAuth(returnUrl);
             }
-            catch (Exception ex)
+            catch (ValidationException ex)
+            {
+                AddValidationErrorsToModelState(ex);
+                return View(dto);
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
             {
                 ModelState.AddModelError("", ex.Message);
                 return View(dto);
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError("", "Something went wrong. Please try again.");
+                return View(dto);
+            }
+        }
+
+        private void AddValidationErrorsToModelState(ValidationException ex)
+        {
+            var errors = ex.Errors?
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Distinct()
+                .ToList();
+
+            if (errors is { Count: > 0 })
+            {
+                foreach (var error in errors)
+                    ModelState.AddModelError("", error);
+            }
+            else
+            {
+                ModelState.AddModelError("", "Please check your input and try again.");
             }
         }
 
@@ -143,9 +184,26 @@ namespace MeetIQ.Web.Controllers
 
                 return RedirectToAction("Index", "Home");
             }
-            catch (Exception ex)
+            catch (ValidationException ex)
+            {
+                var errors = ex.Errors?
+                    .Select(e => e.ErrorMessage)
+                    .Where(m => !string.IsNullOrWhiteSpace(m))
+                    .Distinct()
+                    .ToList();
+                TempData["LoginError"] = errors is { Count: > 0 }
+                    ? string.Join(". ", errors)
+                    : "Please check your input and try again.";
+                return RedirectToAction("Login");
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
             {
                 TempData["LoginError"] = ex.Message;
+                return RedirectToAction("Login");
+            }
+            catch (Exception)
+            {
+                TempData["LoginError"] = "Something went wrong. Please try again.";
                 return RedirectToAction("Login");
             }
         }

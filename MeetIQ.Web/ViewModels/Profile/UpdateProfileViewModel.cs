@@ -13,6 +13,7 @@ namespace MeetIQ.Web.ViewModels.Profile
         [Display(Name = "Profile Photo")]
         public IFormFile? AvatarFile { get; set; }
 
+        [Display(Name = "Remove Photo")]
         public bool RemoveAvatar { get; set; }
 
 

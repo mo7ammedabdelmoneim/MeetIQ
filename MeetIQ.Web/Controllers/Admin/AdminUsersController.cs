@@ -2,6 +2,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Users.Commands.ChangeUserRoleCommand;
 using MeetIQ.Application.Features.Users.Commands.ToggleUserStatusCommand;
 using MeetIQ.Application.Features.Users.Queries.GetUserByIdQuery;
@@ -56,7 +57,7 @@ namespace MeetIQ.Web.Controllers.Admin
             var user = await mediator.Send(new GetUserByIdQuery { UserId = id });
 
             if (user == null)
-                return NotFound();
+                throw new NotFoundException("User not found.");
 
             return View("/Views/Admin/Users/Details.cshtml",user);
         }

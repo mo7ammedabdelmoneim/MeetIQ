@@ -495,6 +495,9 @@
     </div>
 
     <!-- Scripts -->
+    <script>
+        window.__meetiqRestoreForm = @Html.Raw(TempData["RestoreForm"] is true ? "true" : "false");
+    </script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
@@ -683,13 +686,60 @@
                     window.dispatchEvent(new CustomEvent('meetiq:notification', { detail: notification }));
                 });
                 connection.on("UpdateUnreadCount",   updateBadge);
-                connection.start().catch(err => console.warn("[SignalR] Connection failed:", err));
+
+                let wasDisconnected = false;
+                let reconnectTimer = null;
+
+                connection.onreconnecting(() => {
+                    wasDisconnected = true;
+                });
+
+                connection.onreconnected(() => {
+                    wasDisconnected = false;
+                    window.dispatchEvent(new CustomEvent('meetiq:signalr-reconnected'));
+                });
+
+                function scheduleReconnect() {
+                    if (reconnectTimer) return;
+                    reconnectTimer = setTimeout(() => {
+                        reconnectTimer = null;
+                        startConnection();
+                    }, 5000);
+                }
+
+                connection.onclose(() => {
+                    wasDisconnected = true;
+                    scheduleReconnect();
+                });
+
+                function startConnection() {
+                    if (connection.state !== signalR.HubConnectionState.Disconnected) {
+                        return;
+                    }
+                    connection.start()
+                        .then(() => {
+                            if (wasDisconnected) {
+                                wasDisconnected = false;
+                                window.MeetIQLive?.refreshAll();
+                                window.dispatchEvent(new CustomEvent('meetiq:signalr-reconnected'));
+                            }
+                        })
+                        .catch(err => {
+                            console.warn("[SignalR] Connection failed:", err);
+                            scheduleReconnect();
+                        });
+                }
+
+                startConnection();
 
                 // Catch up on unread notifications that arrived while navigating between pages
                 (async function catchUpUnreadToasts() {
                     try {
                         const res = await fetch('/Notifications/Panel', {
-                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-MeetIQ-Silent': '1'
+                            }
                         });
                         if (!res.ok || res.redirected) return;
                         const items = await res.json();

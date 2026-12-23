@@ -396,6 +396,7 @@
                     }
                 });
                 conn.onreconnected(() => scheduleCalRefetch(50));
+                window.addEventListener('meetiq:signalr-reconnected', () => scheduleCalRefetch(50));
             }
         });
 

@@ -258,6 +258,433 @@
         if (!confirmed) return;
 
         form.dataset.confirmSubmitting = "true";
+        disableFormSubmitButtons(form);
+        saveFormDraft(form);
         HTMLFormElement.prototype.submit.call(form);
     });
+
+    function disableFormSubmitButtons(form) {
+        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => {
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'pointer-events-none');
+        });
+    }
+
+    const DRAFT_KEY = 'meetiq_form_draft';
+
+    function isExcludedDraftPath(path) {
+        const p = (path || '').toLowerCase();
+        return p.startsWith('/auth') || p.startsWith('/profile/changepassword');
+    }
+
+    function shouldSkipDraft(form) {
+        if (isExcludedDraftPath(window.location.pathname)) return true;
+        if (!form) return false;
+        try {
+            const action = form.getAttribute('action') || window.location.pathname;
+            const actionPath = new URL(action, window.location.origin).pathname;
+            return isExcludedDraftPath(actionPath);
+        } catch {
+            return true;
+        }
+    }
+
+    function isBlockedInput(el) {
+        if (!el || !el.name || el.name === '__RequestVerificationToken') return true;
+        if (/password/i.test(el.name)) return true;
+        const type = (el.type || '').toLowerCase();
+        return type === 'password' || type === 'file' || type === 'hidden';
+    }
+
+    function saveFormDraft(form) {
+        if (!form || !/^post$/i.test(form.method || '')) return;
+        if (shouldSkipDraft(form)) return;
+        try {
+            const entries = [];
+            form.querySelectorAll('input, textarea, select').forEach(el => {
+                if (isBlockedInput(el)) return;
+                const type = (el.type || '').toLowerCase();
+
+                if (type === 'checkbox' || type === 'radio') {
+                    entries.push({ name: el.name, type, value: el.value, checked: el.checked });
+                } else if (el.tagName === 'SELECT' && el.multiple) {
+                    const selected = Array.from(el.selectedOptions).map(o => o.value);
+                    entries.push({ name: el.name, type: 'select-multiple', values: selected });
+                } else {
+                    entries.push({ name: el.name, type, value: el.value });
+                }
+            });
+
+            const rteEditor = form.querySelector('#rte-editor');
+            const quillEditor = form.querySelector('#quill-editor .ql-editor');
+            sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+                path: window.location.pathname,
+                entries,
+                rteHtml: rteEditor ? rteEditor.innerHTML : null,
+                quillHtml: quillEditor ? quillEditor.innerHTML : null,
+                ts: Date.now()
+            }));
+        } catch { }
+    }
+
+    function restoreFormDraft() {
+        let raw = null;
+        try {
+            raw = sessionStorage.getItem(DRAFT_KEY);
+            sessionStorage.removeItem(DRAFT_KEY);
+        } catch {
+            return;
+        }
+
+        if (!window.__meetiqRestoreForm || !raw || shouldSkipDraft(null)) {
+            return;
+        }
+
+        try {
+            const draft = JSON.parse(raw);
+            if (!draft || draft.path !== window.location.pathname || !Array.isArray(draft.entries) || Date.now() - (draft.ts || 0) > 5 * 60 * 1000) {
+                return;
+            }
+
+            const forms = Array.from(document.querySelectorAll('form[method="post" i]'));
+            const form = forms.find(f => f.querySelector('input[name="__RequestVerificationToken"]') && !shouldSkipDraft(f))
+                || forms.find(f => !shouldSkipDraft(f));
+            if (!form || shouldSkipDraft(form)) return;
+
+            for (const item of draft.entries) {
+                if (!item.name || item.name === '__RequestVerificationToken') continue;
+                const itemType = (item.type || '').toLowerCase();
+                if (itemType === 'password' || itemType === 'file' || itemType === 'hidden') continue;
+
+                if (itemType === 'checkbox' || itemType === 'radio') {
+                    form.querySelectorAll(`[name="${CSS.escape(item.name)}"]:not([type="hidden"]):not([type="password"]):not([type="file"])`).forEach(el => {
+                        if (el.value === item.value) {
+                            el.checked = Boolean(item.checked);
+                        }
+                    });
+                } else if (itemType === 'select-multiple') {
+                    const el = form.querySelector(`select[name="${CSS.escape(item.name)}"]`);
+                    if (el) {
+                        Array.from(el.options).forEach(opt => {
+                            opt.selected = Array.isArray(item.values) && item.values.includes(opt.value);
+                        });
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                } else {
+                    const el = form.querySelector(`[name="${CSS.escape(item.name)}"]:not([type="hidden"]):not([type="password"]):not([type="file"])`);
+                    if (el) {
+                        el.value = item.value ?? '';
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
+            }
+
+            if (typeof draft.rteHtml === 'string') {
+                const rteEditor = form.querySelector('#rte-editor');
+                if (rteEditor) {
+                    rteEditor.innerHTML = draft.rteHtml;
+                    rteEditor.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+
+            if (typeof draft.quillHtml === 'string') {
+                document.addEventListener('DOMContentLoaded', () => {
+                    const quillEditor = form.querySelector('#quill-editor .ql-editor');
+                    if (quillEditor) {
+                        quillEditor.innerHTML = draft.quillHtml;
+                    }
+                }, { once: true });
+            }
+        } catch { }
+    }
+
+    document.addEventListener('submit', function (event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (event.defaultPrevented) return;
+        if (/^post$/i.test(form.method || '')) {
+            saveFormDraft(form);
+            if (form.dataset.disableOnSubmit === 'true') {
+                disableFormSubmitButtons(form);
+            }
+        }
+    });
+
+    restoreFormDraft();
+})();
+
+// Central HTML5 constraint-validation handler: replaces native browser bubbles with MeetIQToast
+(function () {
+    'use strict';
+
+    const INVALID_CLASS = 'meetiq-invalid-field';
+    const activeInvalidForms = new WeakSet();
+
+    function ensureInvalidStyles() {
+        if (document.getElementById('meetiq-invalid-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'meetiq-invalid-styles';
+        style.textContent = `
+            .${INVALID_CLASS} {
+                border-color: #ef4444 !important;
+                box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    function cleanLabelText(text) {
+        if (!text) return '';
+        return text
+            .replace(/\*/g, '')
+            .replace(/\brequired\b/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function humanizeName(name) {
+        if (!name) return '';
+        const cleaned = name.replace(/^[a-z0-9_]+\./i, '');
+        const spaced = cleaned
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/[_-]+/g, ' ')
+            .trim();
+        if (!spaced) return '';
+        return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
+    }
+
+    function getFieldLabel(el) {
+        if (!el) return 'This field';
+
+        const explicit = el.dataset?.label || el.getAttribute('aria-label');
+        if (explicit && explicit.trim()) return cleanLabelText(explicit);
+
+        if (el.id) {
+            const forLabel = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+            if (forLabel) {
+                const txt = cleanLabelText(forLabel.textContent);
+                if (txt) return txt;
+            }
+        }
+
+        const wrappingLabel = el.closest('label');
+        if (wrappingLabel) {
+            const clone = wrappingLabel.cloneNode(true);
+            clone.querySelectorAll('input, select, textarea, span.val-msg, .manual-error').forEach(n => n.remove());
+            const txt = cleanLabelText(clone.textContent);
+            if (txt) return txt;
+        }
+
+        const container = el.closest('.space-y-1\\.5, .mb-6, .mb-5, .mb-4, div');
+        if (container) {
+            const siblingLabel = container.querySelector('label');
+            if (siblingLabel) {
+                const txt = cleanLabelText(siblingLabel.textContent);
+                if (txt) return txt;
+            }
+        }
+
+        if (el.name) {
+            if (/^scheduledat$/i.test(el.name)) return 'Scheduled time';
+            const humanized = humanizeName(el.name);
+            if (humanized) return humanized;
+        }
+
+        if (el.placeholder) {
+            const ph = el.placeholder.replace(/[…\.]+$/g, '').trim();
+            if (ph) return ph;
+        }
+
+        return 'This field';
+    }
+
+    function formatConstraintValue(el, rawValue) {
+        if (!rawValue) return '';
+        const type = (el.type || '').toLowerCase();
+        if (type === 'datetime-local') {
+            const parsed = new Date(rawValue);
+            if (!Number.isNaN(parsed.getTime())) {
+                return parsed.toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit'
+                });
+            }
+        }
+        return rawValue;
+    }
+
+    function isFutureDateConstraint(el) {
+        const type = (el.type || '').toLowerCase();
+        if (type !== 'datetime-local' && type !== 'date') return false;
+        if (/scheduled/i.test(el.name || '') || /scheduled/i.test(el.id || '')) return true;
+        if (!el.min) return false;
+        const minTime = new Date(el.min).getTime();
+        return !Number.isNaN(minTime) && Math.abs(minTime - Date.now()) < 24 * 60 * 60 * 1000;
+    }
+
+    function getValidationMessage(el) {
+        const v = el.validity;
+        const label = getFieldLabel(el);
+
+        if (v.customError) {
+            return el.dataset?.customError || `${label} is invalid.`;
+        }
+
+        if (v.valueMissing) {
+            if (el.id === 'terms') return 'You must agree to the Privacy Policy.';
+            if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
+                return `Please select ${label}.`;
+            }
+            return `${label} is required.`;
+        }
+
+        if (v.typeMismatch) {
+            const type = (el.type || '').toLowerCase();
+            if (type === 'email') {
+                return /email/i.test(label)
+                    ? 'Please enter a valid email address.'
+                    : `Please enter a valid email address for ${label}.`;
+            }
+            if (type === 'url') {
+                return `Please enter a valid URL for ${label}.`;
+            }
+            return `Please enter a valid ${label.toLowerCase()}.`;
+        }
+
+        if (v.tooShort) {
+            return `${label} must be at least ${el.minLength} characters.`;
+        }
+
+        if (v.tooLong) {
+            return `${label} must be at most ${el.maxLength} characters.`;
+        }
+
+        if (v.rangeUnderflow) {
+            if (isFutureDateConstraint(el)) {
+                return `${label} must be in the future.`;
+            }
+            const formatted = formatConstraintValue(el, el.min);
+            const type = (el.type || '').toLowerCase();
+            if (type === 'datetime-local' || type === 'date' || type === 'time') {
+                return `${label} must be on or after ${formatted}.`;
+            }
+            return `${label} must be at least ${formatted}.`;
+        }
+
+        if (v.rangeOverflow) {
+            const formatted = formatConstraintValue(el, el.max);
+            const type = (el.type || '').toLowerCase();
+            if (type === 'datetime-local' || type === 'date' || type === 'time') {
+                return `${label} must be on or before ${formatted}.`;
+            }
+            return `${label} must be at most ${formatted}.`;
+        }
+
+        if (v.stepMismatch) {
+            return `Please enter a valid value for ${label}.`;
+        }
+
+        if (v.patternMismatch) {
+            return el.dataset?.patternMessage || `${label} format is invalid.`;
+        }
+
+        if (v.badInput) {
+            return `Please enter a valid ${label.toLowerCase()}.`;
+        }
+
+        return `${label} is invalid.`;
+    }
+
+    function isElementVisible(el) {
+        if (!el) return false;
+        if (el.type === 'hidden' || el.classList.contains('sr-only')) return false;
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+    }
+
+    function resolveVisualAndFocusTarget(el) {
+        if (isElementVisible(el)) {
+            return { visual: el, focus: el };
+        }
+
+        const form = el.form || el.closest('form');
+
+        if (el.id === 'ContentInput' || el.closest('#content-wrapper')) {
+            const wrapper = el.closest('#content-wrapper') || form?.querySelector('#content-wrapper');
+            const editor = form?.querySelector('#quill-editor .ql-editor') || document.querySelector('#quill-editor .ql-editor');
+            return { visual: wrapper || editor || el, focus: editor || wrapper || el };
+        }
+
+        const rteEditor = el.closest('form')?.querySelector('#rte-editor');
+        if (rteEditor && el.type === 'hidden') {
+            return { visual: rteEditor.parentElement || rteEditor, focus: rteEditor };
+        }
+
+        if (el.id) {
+            const label = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+            if (label && isElementVisible(label)) {
+                return { visual: label, focus: label };
+            }
+        }
+
+        const visibleParent = el.closest('.relative, .bg-surface-card, div');
+        return { visual: visibleParent || el, focus: visibleParent || el };
+    }
+
+    function markInvalidField(el) {
+        ensureInvalidStyles();
+        const { visual, focus } = resolveVisualAndFocusTarget(el);
+
+        if (visual && visual.classList) {
+            visual.classList.add(INVALID_CLASS);
+            const clear = () => {
+                visual.classList.remove(INVALID_CLASS);
+                el.removeEventListener('input', clear);
+                el.removeEventListener('change', clear);
+            };
+            el.addEventListener('input', clear);
+            el.addEventListener('change', clear);
+        }
+
+        if (focus && typeof focus.focus === 'function') {
+            try {
+                focus.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } catch { }
+            if (!focus.hasAttribute('tabindex') && !/^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(focus.tagName) && !focus.isContentEditable) {
+                focus.setAttribute('tabindex', '-1');
+            }
+            try {
+                focus.focus({ preventScroll: true });
+            } catch {
+                try { focus.focus(); } catch { }
+            }
+        }
+    }
+
+    document.addEventListener('invalid', function (event) {
+        const el = event.target;
+        if (!(el instanceof HTMLElement)) return;
+
+        // Suppress browser's native validation bubble
+        event.preventDefault();
+
+        const form = el.form || el.closest('form') || document;
+        if (activeInvalidForms.has(form)) {
+            return;
+        }
+
+        activeInvalidForms.add(form);
+        setTimeout(() => activeInvalidForms.delete(form), 0);
+
+        const message = getValidationMessage(el);
+        if (window.MeetIQToast && typeof window.MeetIQToast.error === 'function') {
+            window.MeetIQToast.error(message);
+        }
+
+        markInvalidField(el);
+    }, true);
 })();

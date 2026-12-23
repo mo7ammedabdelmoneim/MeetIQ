@@ -557,6 +557,7 @@
             const meetingId = meetingSelect?.value || '';
             try {
                 const res = await fetch(`/Tasks/AssigneeOptions?meetingId=${encodeURIComponent(meetingId)}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
 
                 if (data.canAssignToOthers) {

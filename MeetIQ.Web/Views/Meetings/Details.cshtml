@@ -528,6 +528,10 @@
         async function fetchUsers(term) {
             try {
                 const res  = await fetch(`/Meetings/SearchUsers?term=${encodeURIComponent(term)}&meetingId=${MEETING_ID}`);
+                if (!res.ok) {
+                    loadingEl?.classList.add('hidden');
+                    return;
+                }
                 const data = await res.json();
                 loadingEl?.classList.add('hidden');
 
@@ -595,14 +599,18 @@
                 if (res.ok || res.redirected) {
                     window.location.reload();
                 } else {
-                    throw new Error(`HTTP ${res.status}`);
+                    const err = new Error(`HTTP ${res.status}`);
+                    err.alreadyToasted = Boolean(res.__meetiqToasted);
+                    throw err;
                 }
             } catch (err) {
                 console.error('Invite failed:', err);
                 btn.disabled = false;
                 btn.innerHTML = '<i data-lucide="send" class="w-3.5 h-3.5"></i> Send Invite';
                 lucide.createIcons();
-                showToast('Failed to send invitation. Please try again.', 'error');
+                if (!err?.alreadyToasted) {
+                    showToast('Failed to send invitation. Please try again.', 'error');
+                }
             }
         }
 
@@ -646,12 +654,19 @@
                 const res = await fetch('/Meetings/PreviewAnalysis', {
                     method: 'POST', body: formData
                 });
+                if (!res.ok) {
+                    document.getElementById('analyze-overlay')?.classList.add('hidden');
+                    if (!res.__meetiqToasted) {
+                        showToast('Analysis failed.', 'error');
+                    }
+                    return;
+                }
                 const data = await res.json();
 
                 document.getElementById('analyze-overlay')?.classList.add('hidden');
 
                 if (!data.success) {
-                    showToast(data.error ?? 'Analysis failed.', 'error');
+                    showToast(data.message ?? data.error ?? 'Analysis failed.', 'error');
                     return;
                 }
 
@@ -1052,6 +1067,15 @@
                     },
                     body: JSON.stringify(payload),
                 });
+                if (!res.ok) {
+                    if (!res.__meetiqToasted) {
+                        showToast('Save failed.', 'error');
+                    }
+                    btn.disabled = false;
+                    btn.innerHTML = '<i data-lucide="save" class="w-3.5 h-3.5"></i> <span>Save items</span>';
+                    lucide.createIcons();
+                    return;
+                }
                 const data = await res.json();
 
                 if (data.success) {
@@ -1059,7 +1083,7 @@
                     // small delay so modal closes gracefully
                     setTimeout(() => window.location.reload(), 300);
                 } else {
-                    showToast(data.error ?? 'Save failed.', 'error');
+                    showToast(data.message ?? data.error ?? 'Save failed.', 'error');
                     btn.disabled = false;
                     btn.innerHTML = '<i data-lucide="save" class="w-3.5 h-3.5"></i> <span>Save items</span>';
                     lucide.createIcons();
@@ -1127,7 +1151,10 @@
                     }
                     try {
                         const res = await fetch(`/Meetings/TranscriptStatus/${MEETING_ID}`, {
-                            headers: { 'Accept': 'application/json' }
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-MeetIQ-Silent': '1'
+                            }
                         });
                         if (!res.ok) return;
                         const data = await res.json();

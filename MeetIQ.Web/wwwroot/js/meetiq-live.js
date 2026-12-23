@@ -149,7 +149,10 @@
         try {
             const response = await window.fetch(window.location.href, {
                 method: 'GET',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-MeetIQ-Silent': '1'
+                },
                 credentials: 'same-origin'
             });
 

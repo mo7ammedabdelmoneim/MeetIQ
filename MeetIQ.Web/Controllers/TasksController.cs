@@ -245,7 +245,7 @@ namespace MeetIQ.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RespondToReleaseRequest(Guid id, Guid requestId, bool accept)
         {
-            await mediator.Send(new RespondToTaskReleaseRequestCommand
+            var result = await mediator.Send(new RespondToTaskReleaseRequestCommand
             {
                 TaskId = id,
                 RequestId = requestId,
@@ -253,9 +253,16 @@ namespace MeetIQ.Web.Controllers
                 Accept = accept
             });
 
-            TempData["Success"] = accept
-                ? "Release request approved."
-                : "Release request declined.";
+            if (!result.Handled)
+            {
+                TempData["Error"] = result.ErrorMessage ?? "This task is no longer eligible for release.";
+            }
+            else
+            {
+                TempData["Success"] = accept
+                    ? "Release request approved."
+                    : "Release request declined.";
+            }
             return RedirectToAction(nameof(Details), new { id });
         }
 

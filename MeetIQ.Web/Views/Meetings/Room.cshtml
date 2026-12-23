@@ -382,12 +382,27 @@
             return new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
                 xhr.open('POST', '/Meetings/UploadRecording');
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
                 xhr.upload.onprogress = e => {
                     if (e.lengthComputable)
                         setUploadStatus(`Uploading… ${Math.round(e.loaded / e.total * 100)}%`,
                             Math.round(e.loaded / e.total * 100));
                 };
-                xhr.onload = () => xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`));
+                xhr.onload = () => {
+                    if (xhr.status < 300) {
+                        resolve();
+                        return;
+                    }
+                    let msg = `HTTP ${xhr.status}`;
+                    try {
+                        const data = JSON.parse(xhr.responseText);
+                        if (data?.message || data?.error) {
+                            msg = data.message || data.error;
+                            window.MeetIQToast?.error(msg);
+                        }
+                    } catch { }
+                    reject(new Error(msg));
+                };
                 xhr.onerror = () => reject(new Error('Network error'));
                 xhr.send(formData);
             });

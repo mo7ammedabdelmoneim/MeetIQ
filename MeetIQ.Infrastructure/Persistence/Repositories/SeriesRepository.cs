@@ -54,6 +54,15 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
             => await context.SeriesMembers
                 .AnyAsync(m => m.SeriesId == seriesId && m.UserId == userId);
 
+        public async Task<bool> IsActiveMemberAsync(
+            Guid seriesId,
+            string userId,
+            CancellationToken cancellationToken = default)
+            => await context.SeriesMembers
+                .AnyAsync(
+                    m => m.SeriesId == seriesId && m.UserId == userId && m.User.IsActive,
+                    cancellationToken);
+
         public async Task<(string Id, string FullName, string Email)?> FindActiveUserByEmailAsync(string email)
         {
             var user = await db.Query("AspNetUsers")

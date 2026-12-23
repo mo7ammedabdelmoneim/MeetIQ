@@ -36,7 +36,7 @@ namespace MeetIQ.Web.Controllers
             var summary = await mediator.Send(new GetSummaryByIdQuery { SummaryId = id });
             if (summary == null) throw new NotFoundException("Summary not found");
             if (!await meetingRepository.CanUserViewMeetingAsync(summary.MeetingId, CurrentUserId))
-                return Forbid();
+                throw new NotFoundException("Summary not found");
             return View(summary);
         }
     }

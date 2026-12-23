@@ -9,13 +9,16 @@ namespace MeetIQ.Application.Features.Series.Commands.DeleteSeriesCommand
     public class DeleteSeriesCommandHandler : IRequestHandler<DeleteSeriesCommand, bool>
     {
         private readonly ISeriesRepository seriesRepository;
+        private readonly ITaskRepository taskRepository;
         private readonly ILiveUpdateService liveUpdateService;
 
         public DeleteSeriesCommandHandler(
             ISeriesRepository seriesRepository,
+            ITaskRepository taskRepository,
             ILiveUpdateService liveUpdateService)
         {
             this.seriesRepository = seriesRepository;
+            this.taskRepository = taskRepository;
             this.liveUpdateService = liveUpdateService;
         }
 
@@ -29,6 +32,8 @@ namespace MeetIQ.Application.Features.Series.Commands.DeleteSeriesCommand
                 throw new UnauthorizedException("Only the series owner can delete this series");
 
             var memberIds = await seriesRepository.GetMemberIdsAsync(request.SeriesId);
+
+            await taskRepository.CancelPendingReleaseRequestsForSeriesAsync(request.SeriesId, cancellationToken);
 
             seriesRepository.Delete(series);
             await seriesRepository.SaveChangesAsync();

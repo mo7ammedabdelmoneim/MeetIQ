@@ -24,7 +24,7 @@ namespace MeetIQ.Application.Features.Tasks.Commands.UpdateTaskCommand
             RuleFor(x => x.DueDate)
                 .GreaterThan(DateTime.UtcNow)
                 .When(x => x.DueDate.HasValue)
-                .WithMessage("DueDate must be in the future");
+                .WithMessage("Due date must be in the future");
 
             RuleFor(x => x.Priority)
                 .IsInEnum().WithMessage("Invalid priority value");

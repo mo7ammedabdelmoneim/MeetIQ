@@ -35,15 +35,21 @@ namespace MeetIQ.Application.Features.Meetings.Commands.CreateMeetingCommand
             if (host == null)
                 throw new NotFoundException("Host user not found");
 
+            if (!host.IsActive)
+                throw new UnauthorizedException("Your account is inactive.");
+
             if (request.SeriesId.HasValue)
             {
                 var series = await seriesRepository.GetAsync(s => s.Id == request.SeriesId.Value);
                 if (series == null)
                     throw new NotFoundException("Series not found");
 
-                var isMember = await seriesRepository.IsMemberAsync(request.SeriesId.Value, request.HostId);
-                if (!isMember)
-                    throw new UnauthorizedException("You must be a member of the series to create a meeting in it");
+                var isActiveMember = await seriesRepository.IsActiveMemberAsync(
+                    request.SeriesId.Value,
+                    request.HostId,
+                    cancellationToken);
+                if (!isActiveMember)
+                    throw new UnauthorizedException("You must be an active member of the series to create a meeting in it");
             }
 
             // Generate a unique Jitsi room id: slugified title + short guid

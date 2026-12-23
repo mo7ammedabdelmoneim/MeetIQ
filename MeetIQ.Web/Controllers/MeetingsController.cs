@@ -446,7 +446,7 @@ namespace MeetIQ.Web.Controllers
 
             // Host only
             if (meeting.HostId != CurrentUserId)
-                return Forbid();
+                throw new UnauthorizedException("Only the host can start transcription.");
 
             var transcript = await transcriptRepository.GetAsync(t => t.MeetingId == meetingId);
             if (transcript == null || string.IsNullOrEmpty(transcript.AudioFilePath))

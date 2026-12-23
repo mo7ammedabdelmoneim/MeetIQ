@@ -136,6 +136,16 @@ namespace MeetIQ.Infrastructure.Services
                     extraUserIds: new[] { leavingUserId },
                     cancellationToken: cancellationToken);
             }
+
+            var reassignedTaskIds = assignments.Select(x => x.Id).ToList();
+            var now = DateTime.UtcNow;
+            await context.TaskReleaseRequests
+                .Where(r => reassignedTaskIds.Contains(r.TaskId) && r.Status == TaskReleaseRequestStatus.Pending)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(r => r.Status, TaskReleaseRequestStatus.Cancelled)
+                        .SetProperty(r => r.RespondedAt, now),
+                    cancellationToken);
         }
 
         private sealed class ReassignTaskRow

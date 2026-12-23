@@ -323,16 +323,10 @@
 
                     <!-- Password -->
                     <div class="space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <label asp-for="Password"
-                                   class="block text-xs font-medium text-slate-400 uppercase tracking-wider">
-                                Password
-                            </label>
-                            <a href="/Auth/ForgotPassword"
-                               class="text-[11px] text-brand-400 hover:text-brand-300 transition-colors font-mono">
-                                Forgot password?
-                            </a>
-                        </div>
+                        <label asp-for="Password"
+                               class="block text-xs font-medium text-slate-400 uppercase tracking-wider">
+                            Password
+                        </label>
                         <div class="relative">
                             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 pointer-events-none">
                                 <i data-lucide="lock" class="w-4 h-4"></i>
@@ -380,9 +374,6 @@
                     </span>
                     <span class="flex items-center gap-1">
                         <i data-lucide="shield" class="w-3 h-3"></i> RBAC protected
-                    </span>
-                    <span class="flex items-center gap-1">
-                        <i data-lucide="key" class="w-3 h-3"></i> JWT auth
                     </span>
                 </div>
 
@@ -442,6 +433,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="~/js/meetiq-toast.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const loginError = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["LoginError"]?.ToString()));

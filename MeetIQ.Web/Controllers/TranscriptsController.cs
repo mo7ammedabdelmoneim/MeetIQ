@@ -36,7 +36,7 @@ namespace MeetIQ.Web.Controllers
             var transcript = await mediator.Send(new GetTranscriptByIdQuery { TranscriptId = id });
             if (transcript == null) throw new NotFoundException("Transcript not found");
             if (!await meetingRepository.CanUserViewTranscriptAsync(transcript.MeetingId, CurrentUserId))
-                return Forbid();
+                throw new NotFoundException("Transcript not found");
             return View(transcript);
         }
     }

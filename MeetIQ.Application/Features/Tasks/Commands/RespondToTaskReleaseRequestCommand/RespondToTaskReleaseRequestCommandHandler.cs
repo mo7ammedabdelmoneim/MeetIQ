@@ -8,7 +8,7 @@ using MeetIQ.Domain.Enums;
 namespace MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequestCommand
 {
     public class RespondToTaskReleaseRequestCommandHandler
-        : IRequestHandler<RespondToTaskReleaseRequestCommand, bool>
+        : IRequestHandler<RespondToTaskReleaseRequestCommand, RespondToTaskReleaseRequestResult>
     {
         private readonly ITaskRepository taskRepository;
         private readonly ITaskPermissionService permissionService;
@@ -27,7 +27,7 @@ namespace MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequest
             this.taskLiveUpdateService = taskLiveUpdateService;
         }
 
-        public async Task<bool> Handle(
+        public async Task<RespondToTaskReleaseRequestResult> Handle(
             RespondToTaskReleaseRequestCommand request,
             CancellationToken cancellationToken)
         {
@@ -70,7 +70,12 @@ namespace MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequest
                 taskRepository.UpdateReleaseRequest(releaseRequest);
                 await taskRepository.SaveChangesAsync();
 
-                throw new BadRequestException("This task is no longer eligible for release.");
+                await taskLiveUpdateService.QueueTaskUpdatedAsync(
+                    task.Id,
+                    extraUserIds: new[] { releaseRequest.RequestedByUserId, request.RequesterId },
+                    cancellationToken: cancellationToken);
+
+                return new RespondToTaskReleaseRequestResult(false, "This task is no longer eligible for release.");
             }
 
             var now = DateTime.UtcNow;
@@ -96,12 +101,18 @@ namespace MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequest
 
             if (request.Accept)
             {
+                var requesterCtx = await permissionService.GetContextAsync(
+                    releaseRequest.RequestedByUserId,
+                    task.Id,
+                    cancellationToken);
+                var canRequesterView = requesterCtx != null && TaskPermissionRules.CanView(requesterCtx);
+
                 await notificationService.NotifyAsync(
                     userId: releaseRequest.RequestedByUserId,
                     type: NotificationType.TaskReleaseApproved,
                     title: "Release request approved",
                     message: $"Your request to release \"{task.Title}\" was approved.",
-                    actionUrl: $"/Tasks/Details/{task.Id}",
+                    actionUrl: canRequesterView ? $"/Tasks/Details/{task.Id}" : "/Tasks",
                     referenceId: task.Id,
                     referenceType: NotificationReferenceType.Task);
 
@@ -134,7 +145,7 @@ namespace MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequest
                 extraUserIds: new[] { releaseRequest.RequestedByUserId, request.RequesterId, returnTarget },
                 cancellationToken: cancellationToken);
 
-            return true;
+            return new RespondToTaskReleaseRequestResult(true);
         }
     }
 }

@@ -177,7 +177,12 @@ namespace MeetIQ.Web.Controllers
                 TempData["Success"] = "You have left the series.";
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
+            catch (NotFoundException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex) when (ex is BadRequestException or UnauthorizedException)
             {
                 TempData["Error"] = ex.Message;
                 return RedirectToAction(nameof(Details), new { id = seriesId });
@@ -198,7 +203,12 @@ namespace MeetIQ.Web.Controllers
                 TempData["Success"] = "Series deleted successfully.";
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
+            catch (NotFoundException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex) when (ex is BadRequestException or UnauthorizedException)
             {
                 TempData["Error"] = ex.Message;
                 return RedirectToAction(nameof(Details), new { id = seriesId });

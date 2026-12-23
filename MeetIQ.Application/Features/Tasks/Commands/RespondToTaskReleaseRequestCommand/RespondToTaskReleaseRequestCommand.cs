@@ -2,7 +2,9 @@ using MeetIQ.Application.Interfaces;
 
 namespace MeetIQ.Application.Features.Tasks.Commands.RespondToTaskReleaseRequestCommand
 {
-    public class RespondToTaskReleaseRequestCommand : ICommand<bool>
+    public sealed record RespondToTaskReleaseRequestResult(bool Handled, string? ErrorMessage = null);
+
+    public class RespondToTaskReleaseRequestCommand : ICommand<RespondToTaskReleaseRequestResult>
     {
         public Guid TaskId { get; set; }
         public Guid RequestId { get; set; }

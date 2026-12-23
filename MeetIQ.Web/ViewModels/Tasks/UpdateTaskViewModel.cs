@@ -16,8 +16,10 @@ namespace MeetIQ.Web.ViewModels.Tasks
 
         public Domain.Enums.TaskStatus Status { get; set; }
 
+        [Display(Name = "Due Date")]
         public DateTime? DueDate { get; set; }
 
+        [Display(Name = "Meeting")]
         public Guid? MeetingId { get; set; }
         public List<MeetingSelectDto> Meetings { get; set; } = new();
 

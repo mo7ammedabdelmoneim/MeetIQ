@@ -478,5 +478,21 @@ namespace MeetIQ.Infrastructure.Persistence.Repositories
                 req.RespondedAt = now;
             }
         }
+
+        public async Task CancelPendingReleaseRequestsForSeriesAsync(
+            Guid seriesId,
+            CancellationToken cancellationToken = default)
+        {
+            var now = DateTime.UtcNow;
+            await context.TaskReleaseRequests
+                .Where(r => r.Status == TaskReleaseRequestStatus.Pending
+                    && r.Task.Meeting != null
+                    && r.Task.Meeting.SeriesId == seriesId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(r => r.Status, TaskReleaseRequestStatus.Cancelled)
+                        .SetProperty(r => r.RespondedAt, now),
+                    cancellationToken);
+        }
     }
 }

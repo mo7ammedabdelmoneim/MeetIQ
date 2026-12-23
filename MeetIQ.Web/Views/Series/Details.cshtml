@@ -245,7 +245,7 @@
         async function confirmDeleteSeries() {
             const ok = await window.MeetIQConfirm({
                 title: 'Delete series?',
-                text: 'This will remove the series for all members. Existing meetings will be kept as standalone meetings.',
+                text: 'Existing meetings will be kept as standalone meetings. Members who did not host, attend, or accept an invitation will lose access to them. This cannot be undone.',
                 icon: 'warning',
                 confirmText: 'Delete Series',
                 confirmColor: '#ef4444'
