@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +14,7 @@ using MeetIQ.Application.Features.Notes.Queries.GetNoteDetailsQuery;
 using MeetIQ.Application.Features.Notes.Commands.CreateNoteCommand;
 using MeetIQ.Application.Features.Notes.Commands.UpdateNoteCommand;
 using MeetIQ.Application.Features.Notes.Commands.DeleteNoteCommand;
-using MeetIQ.Application.Features.Calendar.Queries.GetUserCalendarEvents;
+using MeetIQ.Application.Features.Calendar.Queries.GetUserCalendarEventsQuery;
 using MeetIQ.Application.Features.Notes.Queries.GetAllTagsQuery;
 
 namespace MeetIQ.Web.Controllers

@@ -1,0 +1,258 @@
+@using MeetIQ.Application.Common.Constants
+@model SeriesDetailsDto
+
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
+                <a asp-action="Index" class="hover:text-slate-300 transition-colors">Series</a>
+                <span>/</span>
+                <span class="text-slate-400 truncate">@Model.Name</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <h2 class="text-2xl font-semibold text-white">@Model.Name</h2>
+                @if (Model.IsOwner)
+                {
+                    <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-brand-600/20 text-brand-400 border border-brand-600/30">
+                        Owner
+                    </span>
+                }
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+                Created @Model.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy") &middot; Owner: @Model.OwnerName
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <a asp-controller="Meetings" asp-action="Create" asp-route-seriesId="@Model.Id"
+               class="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-500
+                      text-white text-sm font-semibold rounded-xl transition-colors shadow-glow">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                New Meeting
+            </a>
+
+            @if (Model.IsOwner)
+            {
+                <form id="delete-series-form" asp-action="Delete" method="post" class="mb-0">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="seriesId" value="@Model.Id" />
+                    <button type="button"
+                            onclick="confirmDeleteSeries()"
+                            class="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-500/30
+                                   text-red-400 hover:bg-red-500/10 text-xs font-semibold transition-colors">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        Delete Series
+                    </button>
+                </form>
+            }
+            else
+            {
+                <form id="leave-series-form" asp-action="Leave" method="post" class="mb-0">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="seriesId" value="@Model.Id" />
+                    <button type="button"
+                            onclick="confirmLeaveSeries()"
+                            class="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-500/30
+                                   text-red-400 hover:bg-red-500/10 text-xs font-semibold transition-colors">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        Leave Series
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Left column: Meetings -->
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-surface-card border border-surface-border rounded-2xl p-5"
+                 data-live-region="series-meetings"
+                 data-live-topics="@LiveTopics.Series(Model.Id)"
+                 data-live-fallback="/Series">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="video" class="w-4 h-4 text-brand-400"></i>
+                        Meetings (@Model.Meetings.Count)
+                    </h3>
+                </div>
+
+                @if (!Model.Meetings.Any())
+                {
+                    <p class="text-sm text-slate-500 py-8 text-center">No meetings in this series yet.</p>
+                }
+                else
+                {
+                    <div class="space-y-2.5">
+                        @foreach (var m in Model.Meetings)
+                        {
+                            <a asp-controller="Meetings" asp-action="Details" asp-route-id="@m.Id"
+                               class="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-surface border border-surface-border
+                                      hover:border-brand-600/40 transition-colors">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-medium text-white truncate">@m.Title</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">
+                                        @m.ScheduledAt.ToLocalTime().ToString("MMM dd, yyyy — HH:mm") &middot; Host: @m.HostName
+                                    </p>
+                                </div>
+                                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-surface-card border border-surface-border text-slate-300 shrink-0">
+                                    @m.Status
+                                </span>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Right column: Members & Invitations -->
+        <div class="space-y-6">
+            @if (Model.IsOwner)
+            {
+                <div class="bg-surface-card border border-surface-border rounded-2xl p-5">
+                    <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                        <i data-lucide="user-plus" class="w-4 h-4 text-brand-400"></i>
+                        Invite Member
+                    </h3>
+                    <form asp-action="Invite" method="post" class="space-y-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="seriesId" value="@Model.Id" />
+                        <input type="email" name="email" required
+                               placeholder="colleague@example.com"
+                               class="w-full bg-surface border border-surface-border rounded-xl px-3.5 py-2.5 text-sm text-slate-300
+                                      placeholder-slate-600 focus:outline-none focus:border-brand-600" />
+                        <button type="submit"
+                                class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-500
+                                       text-white text-xs font-semibold rounded-xl transition-colors">
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                            Send Invitation
+                        </button>
+                    </form>
+                </div>
+            }
+
+            <div class="bg-surface-card border border-surface-border rounded-2xl p-5"
+                 data-live-region="series-members"
+                 data-live-topics="@LiveTopics.Series(Model.Id)"
+                 data-live-fallback="/Series">
+                <h3 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-brand-400"></i>
+                    Members (@Model.Members.Count)
+                </h3>
+
+                <div class="space-y-3">
+                    @foreach (var member in Model.Members)
+                    {
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <p class="text-sm font-medium text-white truncate">@member.FullName</p>
+                                    @if (member.IsOwner)
+                                    {
+                                        <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-brand-600/20 text-brand-400 border border-brand-600/30">
+                                            Owner
+                                        </span>
+                                    }
+                                </div>
+                                <p class="text-xs text-slate-500 truncate">@member.Email</p>
+                            </div>
+
+                            @if (Model.IsOwner && !member.IsOwner)
+                            {
+                                <form id="remove-member-@member.UserId" asp-action="RemoveMember" method="post" class="mb-0 shrink-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="seriesId" value="@Model.Id" />
+                                    <input type="hidden" name="userId" value="@member.UserId" />
+                                    <button type="button"
+                                            onclick="confirmRemoveMember('@member.UserId', '@System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(member.FullName)')"
+                                            class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                                            title="Remove member">
+                                        <i data-lucide="user-minus" class="w-4 h-4"></i>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (Model.IsOwner)
+            {
+                <div class="empty:hidden"
+                     data-live-region="series-pending-invitations"
+                     data-live-topics="@LiveTopics.Series(Model.Id)"
+                     data-live-fallback="/Series">
+                    @if (Model.PendingInvitations.Any())
+                    {
+                        <div class="bg-surface-card border border-surface-border rounded-2xl p-5">
+                            <h3 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+                                <i data-lucide="mail" class="w-4 h-4 text-amber-400"></i>
+                                Pending Invitations (@Model.PendingInvitations.Count)
+                            </h3>
+
+                            <div class="space-y-2.5">
+                                @foreach (var inv in Model.PendingInvitations)
+                                {
+                                    <div class="p-3 rounded-xl bg-surface border border-surface-border">
+                                        <p class="text-xs font-medium text-white truncate">@inv.InvitedUserName</p>
+                                        <p class="text-[11px] text-slate-500 truncate">@inv.InvitedUserEmail</p>
+                                        <p class="text-[10px] text-slate-600 mt-1">
+                                            Invited @inv.InvitedAt.ToLocalTime().ToString("MMM dd, yyyy")
+                                        </p>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        async function confirmRemoveMember(userId, fullName) {
+            const ok = await window.MeetIQConfirm({
+                title: 'Remove member?',
+                text: `Remove ${fullName} from this series?`,
+                icon: 'warning',
+                confirmText: 'Remove',
+                confirmColor: '#ef4444'
+            });
+            if (ok) {
+                document.getElementById('remove-member-' + userId).submit();
+            }
+        }
+
+        async function confirmLeaveSeries() {
+            const ok = await window.MeetIQConfirm({
+                title: 'Leave series?',
+                text: 'You will no longer have access to this series.',
+                icon: 'warning',
+                confirmText: 'Leave',
+                confirmColor: '#ef4444'
+            });
+            if (ok) {
+                document.getElementById('leave-series-form').submit();
+            }
+        }
+
+        async function confirmDeleteSeries() {
+            const ok = await window.MeetIQConfirm({
+                title: 'Delete series?',
+                text: 'Existing meetings will be kept as standalone meetings. Members who did not host, attend, or accept an invitation will lose access to them. This cannot be undone.',
+                icon: 'warning',
+                confirmText: 'Delete Series',
+                confirmColor: '#ef4444'
+            });
+            if (ok) {
+                document.getElementById('delete-series-form').submit();
+            }
+        }
+    </script>
+}

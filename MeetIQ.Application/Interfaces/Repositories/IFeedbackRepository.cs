@@ -11,6 +11,5 @@ namespace MeetIQ.Application.Interfaces.Repositories
         Task<FeedbackDetailsDto?> GetByIdAsync(Guid id);
         Task<PagedResult<FeedbackListItemDto>> GetFeedbacksAsync(GetFeedbacksQuery query);
         Task<PagedResult<FeedbackListItemDto>> GetMyFeedbacksAsync(GetMyFeedbacksQuery query);
-        Task<int> GetOpenFeedbacksCount();
     }
 }

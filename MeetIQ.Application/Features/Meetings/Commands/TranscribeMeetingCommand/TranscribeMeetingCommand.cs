@@ -1,6 +1,6 @@
-﻿using MediatR;
+using MediatR;
 
-namespace MeetIQ.Application.Features.Transcripts.Commands.TranscribeMeetingCommand
+namespace MeetIQ.Application.Features.Meetings.Commands.TranscribeMeetingCommand
 {
     public class TranscribeMeetingCommand : IRequest<TranscribeMeetingResult>
     {
@@ -11,6 +11,7 @@ namespace MeetIQ.Application.Features.Transcripts.Commands.TranscribeMeetingComm
     public record TranscribeMeetingResult(
         bool Success,
         string? Text,
-        string? Error
+        string? Error,
+        bool IsNoSpeech = false
     );
 }

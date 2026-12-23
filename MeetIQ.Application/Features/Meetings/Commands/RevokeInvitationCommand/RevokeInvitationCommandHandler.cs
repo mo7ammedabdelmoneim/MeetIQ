@@ -1,16 +1,22 @@
 ﻿using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.RevokeInvitationCommand
 {
     public class RevokeInvitationCommandHandler : IRequestHandler<RevokeInvitationCommand, bool>
     {
         private readonly IMeetingRepository meetingRepository;
+        private readonly ILiveUpdateService liveUpdateService;
 
-        public RevokeInvitationCommandHandler(IMeetingRepository meetingRepository)
+        public RevokeInvitationCommandHandler(
+            IMeetingRepository meetingRepository,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<bool> Handle(
@@ -29,6 +35,9 @@ namespace MeetIQ.Application.Features.Meetings.Commands.RevokeInvitationCommand
 
             meetingRepository.DeleteInvitation(invitation);
             await meetingRepository.SaveChangesAsync();
+
+            liveUpdateService.Queue(LiveTopics.Invitations, invitation.Id, new[] { invitation.InvitedUserId });
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting.Id), meeting.Id, new[] { meeting.HostId });
 
             return true;
         }

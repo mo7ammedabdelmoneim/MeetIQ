@@ -18,7 +18,7 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
             RuleFor(x => x.DueDate)
                 .Must(date => date!.Value.Date >= DateTime.UtcNow.Date)
                 .When(x => x.DueDate.HasValue)
-                .WithMessage("DueDate must be today or in the future");
+                .WithMessage("Due date must be today or in the future");
 
             RuleFor(x => x.Priority)
                 .IsInEnum()
@@ -26,10 +26,6 @@ namespace MeetIQ.Application.Features.Tasks.Commands.CreateTaskCommand
 
             RuleFor(x => x.UserId)
                 .NotEmpty().WithMessage("UserId is required");
-
-            RuleFor(x => x.AssigneeEmail)
-                .EmailAddress().WithMessage("Invalid email format")
-                .When(x => !string.IsNullOrEmpty(x.AssigneeEmail));
 
         }
     }

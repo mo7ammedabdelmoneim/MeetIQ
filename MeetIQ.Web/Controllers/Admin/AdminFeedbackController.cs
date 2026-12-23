@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Feedback.Commands.UpdateFeedbackStatusCommand;
 using MeetIQ.Application.Features.Feedback.Queries.GetFeedbackByIdQuery;
 using MeetIQ.Application.Features.Feedback.Queries.GetFeedbacksQuery;
@@ -55,7 +56,7 @@ namespace MeetIQ.Web.Controllers.Admin
             var feedback = await mediator.Send(new GetFeedbackByIdQuery { Id = id });
 
             if (feedback == null)
-                return NotFound();
+                throw new NotFoundException("Feedback report not found.");
 
             return View("/Views/Admin/AdminFeedback/FeedbackDetails.cshtml", feedback);
         }

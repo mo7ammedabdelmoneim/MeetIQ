@@ -86,20 +86,6 @@
 </div>
 
 
-<!-- ══ PAST-DATE TOAST ════════════════════════════════════════════════════ -->
-<div id="calToast"
-     class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60]
-            flex items-center gap-3 px-4 py-3
-            bg-surface-card border border-red-800/60 rounded-xl shadow-2xl
-            text-sm text-red-300 opacity-0 transition-opacity duration-300 pointer-events-none">
-    <svg class="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor"
-         stroke-width="2" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 8v4m0 4h.01" />
-    </svg>
-    <span id="calToastMsg"></span>
-</div>
-
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
 
@@ -198,6 +184,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
+                locale: 'en',
                 initialView: 'dayGridMonth',
                 headerToolbar: {
                     left: 'prev,next today',
@@ -209,6 +196,7 @@
                 nowIndicator: true,
                 dayMaxEvents: 3,
                 navLinks: true,
+                editable: false,
 
                 events: {
                     url: '/Calendar/Events',
@@ -216,8 +204,49 @@
                     failure: () => console.error('Failed to load calendar events')
                 },
 
-                // Event click → details page
+                eventContent: function (arg) {
+                    const props = arg.event.extendedProps || {};
+                    if (props.kind !== 'meeting') return;
+
+                    const wrap = document.createElement('div');
+                    wrap.className = 'flex items-center gap-1.5 min-w-0 overflow-hidden';
+
+                    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    icon.setAttribute('viewBox', '0 0 24 24');
+                    icon.setAttribute('fill', 'none');
+                    icon.setAttribute('stroke', 'currentColor');
+                    icon.setAttribute('stroke-width', '2');
+                    icon.setAttribute('class', 'w-3 h-3 shrink-0 opacity-90');
+                    icon.innerHTML = '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>';
+                    wrap.appendChild(icon);
+
+                    if (arg.timeText) {
+                        const time = document.createElement('span');
+                        time.className = 'text-[10px] opacity-85 shrink-0';
+                        time.textContent = arg.timeText;
+                        wrap.appendChild(time);
+                    }
+
+                    const title = document.createElement('span');
+                    title.className = 'fc-event-title truncate flex-1';
+                    title.textContent = arg.event.title;
+                    wrap.appendChild(title);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'px-1 py-0.2 rounded text-[9px] font-semibold uppercase tracking-wide bg-black/25 text-white/90 shrink-0';
+                    badge.textContent = props.status === 'InProgress' ? 'Live' : 'Meeting';
+                    wrap.appendChild(badge);
+
+                    return { domNodes: [wrap] };
+                },
+
+                // Event click → details page (meetings go to /Meetings/Details/{meetingId})
                 eventClick: function (info) {
+                    const props = info.event.extendedProps || {};
+                    if (props.kind === 'meeting' && props.meetingId) {
+                        window.location.href = '/Meetings/Details/' + props.meetingId;
+                        return;
+                    }
                     window.location.href = '/Calendar/Details/' + info.event.id;
                 },
 
@@ -274,23 +303,54 @@
                         const tS = ev.start ? ev.start.toLocaleTimeString('en-US', fmt) : null;
                         const tE = ev.end ? ev.end.toLocaleTimeString('en-US', fmt) : null;
                         const clr = ev.backgroundColor || '#3366ff';
+                        const props = ev.extendedProps || {};
+                        const isMeeting = props.kind === 'meeting' && props.meetingId;
 
                         const a = document.createElement('a');
-                        a.href = '/Calendar/Details/' + ev.id;
+                        a.href = isMeeting
+                            ? '/Meetings/Details/' + props.meetingId
+                            : '/Calendar/Details/' + ev.id;
                         a.className =
                             'flex items-center gap-3 px-3 py-2.5 rounded-lg ' +
                             'hover:bg-surface-hover transition-colors group';
 
-                        a.innerHTML =
-                            '<span class="w-2 h-2 rounded-full shrink-0" style="background:' + clr + '"></span>' +
-                            '<div class="min-w-0 flex-1">' +
-                            '<p class="text-sm text-white font-medium truncate group-hover:text-brand-300 transition-colors">'
-                            + ev.title + '</p>' +
-                            (tS ? '<p class="text-[11px] text-slate-500 mt-0.5">' + tS + (tE ? ' – ' + tE : '') + '</p>' : '') +
-                            '</div>' +
+                        const dot = document.createElement('span');
+                        dot.className = 'w-2 h-2 rounded-full shrink-0';
+                        dot.style.background = clr;
+
+                        const body = document.createElement('div');
+                        body.className = 'min-w-0 flex-1';
+
+                        const titleRow = document.createElement('div');
+                        titleRow.className = 'flex items-center gap-1.5 min-w-0';
+
+                        const titleP = document.createElement('p');
+                        titleP.className = 'text-sm text-white font-medium truncate group-hover:text-brand-300 transition-colors';
+                        titleP.textContent = ev.title;
+                        titleRow.appendChild(titleP);
+
+                        if (isMeeting) {
+                            const badge = document.createElement('span');
+                            badge.className = 'px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wide bg-brand-900/60 text-brand-300 border border-brand-800/60 shrink-0';
+                            badge.textContent = props.status === 'InProgress' ? 'Live' : 'Meeting';
+                            titleRow.appendChild(badge);
+                        }
+
+                        body.appendChild(titleRow);
+
+                        if (tS) {
+                            const timeP = document.createElement('p');
+                            timeP.className = 'text-[11px] text-slate-500 mt-0.5';
+                            timeP.textContent = tS + (tE ? ' – ' + tE : '');
+                            body.appendChild(timeP);
+                        }
+
+                        a.appendChild(dot);
+                        a.appendChild(body);
+                        a.insertAdjacentHTML('beforeend',
                             '<svg class="w-3 h-3 text-slate-600 group-hover:text-brand-400 shrink-0 transition-colors" ' +
                             'fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">' +
-                            '<path d="M9 18l6-6-6-6"/></svg>';
+                            '<path d="M9 18l6-6-6-6"/></svg>');
 
                         list.appendChild(a);
                     });
@@ -304,6 +364,40 @@
             });
 
             cal.render();
+
+            const conn = window.meetiqSignalR;
+            if (conn) {
+                let calRefetchTimer = null;
+
+                function isCalendarDialogOpen() {
+                    const quickOpen = !document.getElementById('quickModal')?.classList.contains('hidden');
+                    const moreOpen = !document.getElementById('moreModal')?.classList.contains('hidden');
+                    const swalOpen = window.Swal
+                        && typeof window.Swal.isVisible === 'function'
+                        && window.Swal.isVisible()
+                        && !(window.Swal.getPopup()?.classList.contains('swal2-toast'));
+                    return Boolean(quickOpen || moreOpen || swalOpen);
+                }
+
+                function scheduleCalRefetch(delayMs) {
+                    clearTimeout(calRefetchTimer);
+                    calRefetchTimer = setTimeout(() => {
+                        if (isCalendarDialogOpen()) {
+                            scheduleCalRefetch(350);
+                            return;
+                        }
+                        cal.refetchEvents();
+                    }, delayMs);
+                }
+
+                conn.on('LiveUpdate', (payload) => {
+                    if (payload?.topic === '@MeetIQ.Application.Common.Constants.LiveTopics.Meetings') {
+                        scheduleCalRefetch(300);
+                    }
+                });
+                conn.onreconnected(() => scheduleCalRefetch(50));
+                window.addEventListener('meetiq:signalr-reconnected', () => scheduleCalRefetch(50));
+            }
         });
 
         // ── Quick-create ─────────────────────────────────────────────────────
@@ -340,16 +434,7 @@
 
         // ── Past-date toast ──────────────────────────────────────────────────
         function showToast(msg) {
-            const t = document.getElementById('calToast');
-            t.querySelector('#calToastMsg').textContent = msg;
-            t.classList.remove('hidden', 'opacity-0');
-            t.classList.add('opacity-100');
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(function () {
-                t.classList.remove('opacity-100');
-                t.classList.add('opacity-0');
-                setTimeout(() => t.classList.add('hidden'), 300);
-            }, 3000);
+            window.MeetIQToast?.warning(msg);
         }
 
         // Backdrop click closes either modal

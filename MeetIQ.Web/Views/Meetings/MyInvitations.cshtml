@@ -1,23 +1,18 @@
-﻿@model List<MeetingInvitationDto>
+﻿@using MeetIQ.Application.Common.Constants
+@model List<MeetingInvitationDto>
 
 @{
     ViewData["Title"] = "My Invitations";
 }
 
-<div class="max-w-2xl mx-auto space-y-6">
+<div class="max-w-2xl mx-auto space-y-6"
+     data-live-region="my-invitations"
+     data-live-topics="@LiveTopics.Invitations">
 
     <div>
         <h2 class="text-xl font-semibold text-white">My Invitations</h2>
         <p class="text-slate-500 text-sm mt-0.5">@Model.Count pending invitation(s)</p>
     </div>
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="flex items-center gap-3 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
-            <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
-            @TempData["Success"]
-        </div>
-    }
 
     @if (!Model.Any())
     {

@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Calendar.Commands.CreateCalendarEventCommand;
 using MeetIQ.Application.Features.Calendar.Commands.DeleteCalendarEventCommand;
 using MeetIQ.Application.Features.Calendar.Commands.UpdateCalendarEventCommand;
@@ -62,7 +63,16 @@ namespace MeetIQ.Web.Controllers
                 start = e.StartTime.ToString("o"),   
                 end = e.EndTime.ToString("o"),
                 color = e.Color,
-                extendedProps = new { e.Description, e.MeetingId, e.MeetingTitle }
+                extendedProps = new
+                {
+                    e.Description,
+                    e.MeetingId,
+                    e.MeetingTitle,
+                    e.Kind,
+                    e.ReadOnly,
+                    e.Status,
+                    e.SeriesName
+                }
             });
 
             return Json(payload);
@@ -78,7 +88,7 @@ namespace MeetIQ.Web.Controllers
                 UserId = UserId
             });
 
-            if (ev is null) return NotFound();
+            if (ev is null) throw new NotFoundException("Calendar event not found");
 
             ViewData["Title"] = ev.Title;
             return View(ev);
@@ -135,7 +145,7 @@ namespace MeetIQ.Web.Controllers
                 UserId = UserId
             });
 
-            if (ev is null) return NotFound();
+            if (ev is null) throw new NotFoundException("Calendar event not found");
 
             ViewData["Title"] = "Edit Event";
 

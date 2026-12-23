@@ -19,15 +19,6 @@
         </p>
     </div>
 
-    <!-- Success Banner -->
-    @if (TempData["Success"] != null)
-    {
-        <div class="mb-6 flex items-center gap-3 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
-            <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
-            @TempData["Success"]
-        </div>
-    }
-
     <!-- Form Card -->
     <div class="bg-surface-card border border-surface-border rounded-2xl p-6">
         <form asp-action="Create" method="post">

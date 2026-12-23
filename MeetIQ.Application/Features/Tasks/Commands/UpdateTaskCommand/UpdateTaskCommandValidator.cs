@@ -24,17 +24,13 @@ namespace MeetIQ.Application.Features.Tasks.Commands.UpdateTaskCommand
             RuleFor(x => x.DueDate)
                 .GreaterThan(DateTime.UtcNow)
                 .When(x => x.DueDate.HasValue)
-                .WithMessage("DueDate must be in the future");
+                .WithMessage("Due date must be in the future");
 
             RuleFor(x => x.Priority)
                 .IsInEnum().WithMessage("Invalid priority value");
 
             RuleFor(x => x.Status)
                 .IsInEnum().WithMessage("Invalid status value");
-
-            RuleFor(x => x.AssigneeEmail)
-                .EmailAddress().WithMessage("Invalid email format")
-                .When(x => !string.IsNullOrEmpty(x.AssigneeEmail));
         }
     }
 }

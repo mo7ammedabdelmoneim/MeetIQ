@@ -1,6 +1,8 @@
 ﻿using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
 
@@ -9,10 +11,14 @@ namespace MeetIQ.Application.Features.Meetings.Commands.JoinMeetingCommand
     public class JoinMeetingCommandHandler : IRequestHandler<JoinMeetingCommand, bool>
     {
         private readonly IMeetingRepository meetingRepository;
+        private readonly ILiveUpdateService liveUpdateService;
 
-        public JoinMeetingCommandHandler(IMeetingRepository meetingRepository)
+        public JoinMeetingCommandHandler(
+            IMeetingRepository meetingRepository,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<bool> Handle(
@@ -24,11 +30,8 @@ namespace MeetIQ.Application.Features.Meetings.Commands.JoinMeetingCommand
             if (meeting == null)
                 throw new NotFoundException("Meeting not found");
 
-            if (meeting.Status == MeetingStatus.Cancelled)
-                throw new BadRequestException("Cannot join a cancelled meeting");
-
-            if (meeting.Status == MeetingStatus.Ended)
-                throw new BadRequestException("Cannot join a meeting that has ended");
+            if (meeting.Status != MeetingStatus.InProgress)
+                throw new BadRequestException("Meeting is not in progress");
 
             // Upsert participant — avoid duplicates
             var existing = await meetingRepository.GetParticipantAsync(request.MeetingId, request.UserId);
@@ -53,6 +56,10 @@ namespace MeetIQ.Application.Features.Meetings.Commands.JoinMeetingCommand
             }
 
             await meetingRepository.SaveChangesAsync();
+
+            var audienceIds = await meetingRepository.GetMeetingViewerUserIdsAsync(request.MeetingId, cancellationToken);
+            liveUpdateService.Queue(LiveTopics.Meeting(request.MeetingId), request.MeetingId, audienceIds);
+
             return true;
         }
     }

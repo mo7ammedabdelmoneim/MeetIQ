@@ -140,9 +140,9 @@
             @if (isHost)
             {
                 <!-- End for All -->
-                <button onclick="handleEnd()"
+                <button id="end-btn" onclick="handleEnd()"
                         class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500
-                               text-white text-xs font-semibold transition-colors">
+                               text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                     <i data-lucide="phone-off" class="w-3.5 h-3.5"></i>
                     End for All
                 </button>
@@ -167,6 +167,7 @@
         const antiForgeryToken = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
 
         let isEndingMeeting = false;
+        let isEndConfirmOpen = false;
 
         // ── Jitsi ───────────────────────────────────────────────────
         const api = new JitsiMeetExternalAPI(domain, {
@@ -233,42 +234,91 @@
         let displayStream = null;
         let micStream = null;
         let audioCtx = null;
+        let silenceCheckInterval = null;
+        let recordingHadSound = false;
 
         async function toggleRecording() {
             isRecording ? stopRecording() : await startRecording();
         }
 
+        function cleanupRecordingResources() {
+            if (silenceCheckInterval) {
+                clearInterval(silenceCheckInterval);
+                silenceCheckInterval = null;
+            }
+            displayStream?.getTracks().forEach(t => t.stop());
+            micStream?.getTracks().forEach(t => t.stop());
+            audioCtx?.close();
+            displayStream = micStream = audioCtx = null;
+        }
+
         async function startRecording() {
+            audioCtx = new AudioContext();
             try {
                 displayStream = await navigator.mediaDevices.getDisplayMedia({
                     video: true,
-                    audio: { echoCancellation: false, noiseSuppression: false, sampleRate: 44100 }
+                    audio: { echoCancellation: false, noiseSuppression: false }
                 });
                 displayStream.getVideoTracks().forEach(t => t.stop());
 
                 const tabAudioTracks = displayStream.getAudioTracks();
                 if (!tabAudioTracks.length) {
-                    alert('No tab audio found.\n\nIn the browser picker:\n1. Choose "This Tab"\n2. Enable "Share tab audio"');
-                    displayStream.getTracks().forEach(t => t.stop());
-                    displayStream = null;
+                    window.MeetIQToast?.warning('No tab audio found. Choose "This Tab" and enable "Share tab audio".', { duration: 6000 });
+                    cleanupRecordingResources();
                     return;
                 }
 
                 micStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: true, noiseSuppression: true, sampleRate: 44100 },
+                    audio: { echoCancellation: true, noiseSuppression: true },
                     video: false
                 });
 
-                audioCtx = new AudioContext({ sampleRate: 44100 });
                 const dest = audioCtx.createMediaStreamDestination();
-                audioCtx.createMediaStreamSource(new MediaStream(tabAudioTracks)).connect(dest);
-                audioCtx.createMediaStreamSource(micStream).connect(dest);
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 2048;
+
+                audioCtx.createMediaStreamSource(new MediaStream(tabAudioTracks)).connect(analyser);
+                audioCtx.createMediaStreamSource(micStream).connect(analyser);
+                analyser.connect(dest);
+
+                if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+                recordingHadSound = false;
+                const recordingStartedAt = Date.now();
+                let silenceWarningShown = false;
+                const timeDomainData = new Uint8Array(analyser.fftSize);
+
+                silenceCheckInterval = setInterval(() => {
+                    analyser.getByteTimeDomainData(timeDomainData);
+                    let peak = 0;
+                    for (let i = 0; i < timeDomainData.length; i++) {
+                        const amplitude = Math.abs(timeDomainData[i] - 128) / 128;
+                        if (amplitude > peak) peak = amplitude;
+                    }
+                    if (peak > 0.01) {
+                        recordingHadSound = true;
+                        if (silenceWarningShown) {
+                            silenceWarningShown = false;
+                            const label = document.getElementById('rec-label');
+                            if (label && isRecording) label.textContent = 'Stop';
+                        }
+                    } else if (!recordingHadSound && !silenceWarningShown && Date.now() - recordingStartedAt >= 8000) {
+                        silenceWarningShown = true;
+                        const warning = "No audio detected. Check your microphone and that 'Share tab audio' is enabled.";
+                        console.warn(warning);
+                        const label = document.getElementById('rec-label');
+                        if (label && isRecording) label.textContent = warning;
+                    }
+                }, 1000);
 
                 const mimeType = getSupportedMimeType();
                 audioChunks = [];
-                mediaRecorder = new MediaRecorder(dest.stream, { mimeType });
+                mediaRecorder = new MediaRecorder(dest.stream, { mimeType, audioBitsPerSecond: 32000 });
                 mediaRecorder.ondataavailable = e => { if (e.data?.size > 0) audioChunks.push(e.data); };
-                mediaRecorder.onstop = () => uploadRecording();
+                mediaRecorder.onstop = () => {
+                    cleanupRecordingResources();
+                    uploadRecording();
+                };
                 mediaRecorder.start(10_000);
                 isRecording = true;
                 setRecordingUI(true);
@@ -276,22 +326,15 @@
                 tabAudioTracks[0].onended = () => { if (isRecording) stopRecording(); };
 
             } catch (err) {
-                displayStream?.getTracks().forEach(t => t.stop());
-                micStream?.getTracks().forEach(t => t.stop());
-                audioCtx?.close();
-                displayStream = micStream = audioCtx = null;
+                cleanupRecordingResources();
                 if (err.name === 'NotAllowedError') return;
                 console.error('Recording error:', err);
-                alert('Could not start recording: ' + err.message);
+                window.MeetIQToast?.error('Could not start recording: ' + err.message);
             }
         }
 
         function stopRecording() {
             if (mediaRecorder?.state !== 'inactive') mediaRecorder?.stop();
-            displayStream?.getTracks().forEach(t => t.stop());
-            micStream?.getTracks().forEach(t => t.stop());
-            audioCtx?.close();
-            displayStream = micStream = audioCtx = null;
             isRecording = false;
             setRecordingUI(false);
         }
@@ -339,12 +382,27 @@
             return new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
                 xhr.open('POST', '/Meetings/UploadRecording');
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
                 xhr.upload.onprogress = e => {
                     if (e.lengthComputable)
                         setUploadStatus(`Uploading… ${Math.round(e.loaded / e.total * 100)}%`,
                             Math.round(e.loaded / e.total * 100));
                 };
-                xhr.onload = () => xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`));
+                xhr.onload = () => {
+                    if (xhr.status < 300) {
+                        resolve();
+                        return;
+                    }
+                    let msg = `HTTP ${xhr.status}`;
+                    try {
+                        const data = JSON.parse(xhr.responseText);
+                        if (data?.message || data?.error) {
+                            msg = data.message || data.error;
+                            window.MeetIQToast?.error(msg);
+                        }
+                    } catch { }
+                    reject(new Error(msg));
+                };
                 xhr.onerror = () => reject(new Error('Network error'));
                 xhr.send(formData);
             });
@@ -400,15 +458,49 @@
         }
 
         async function handleEnd() {
-            isEndingMeeting = true;
-            await stopAndWaitForUpload();
-            document.getElementById('end-form').submit();
+            if (isEndingMeeting || isEndConfirmOpen) return;
+
+            isEndConfirmOpen = true;
+            const endBtn = document.getElementById('end-btn');
+            if (endBtn) endBtn.disabled = true;
+
+            try {
+                const message = isRecording
+                    ? 'This will end the meeting for everyone. Your active recording will be stopped and uploaded.'
+                    : 'This will end the meeting for everyone.';
+
+                const confirmed = typeof window.MeetIQConfirm === 'function'
+                    ? await window.MeetIQConfirm({
+                        title: 'End meeting?',
+                        text: message,
+                        icon: 'warning',
+                        confirmText: 'End meeting',
+                        cancelText: 'Stay',
+                        confirmColor: '#ef4444'
+                    })
+                    : window.confirm(message);
+
+                if (!confirmed) return;
+
+                isEndingMeeting = true;
+                await stopAndWaitForUpload();
+                document.getElementById('end-form').submit();
+            } finally {
+                isEndConfirmOpen = false;
+                if (!isEndingMeeting && endBtn) {
+                    endBtn.disabled = false;
+                }
+            }
         }
 
         function stopAndWaitForUpload() {
             return new Promise(resolve => {
                 if (!isRecording) { resolve(); return; }
-                mediaRecorder.onstop = async () => { await uploadRecording(); resolve(); };
+                mediaRecorder.onstop = async () => {
+                    cleanupRecordingResources();
+                    await uploadRecording();
+                    resolve();
+                };
                 stopRecording();
             });
         }

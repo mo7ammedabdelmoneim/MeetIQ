@@ -2,8 +2,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Transcripts.Queries.GetTranscriptByIdQuery;
 using MeetIQ.Application.Features.Transcripts.Queries.GetTranscriptsQuery;
+using MeetIQ.Application.Interfaces.Repositories;
 
 namespace MeetIQ.Web.Controllers
 {
@@ -11,7 +13,12 @@ namespace MeetIQ.Web.Controllers
     public class TranscriptsController : Controller
     {
         private readonly IMediator mediator;
-        public TranscriptsController(IMediator mediator) => this.mediator = mediator;
+        private readonly IMeetingRepository meetingRepository;
+        public TranscriptsController(IMediator mediator, IMeetingRepository meetingRepository)
+        {
+            this.mediator = mediator;
+            this.meetingRepository = meetingRepository;
+        }
         private string CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value!;
 
         [HttpGet]
@@ -27,10 +34,9 @@ namespace MeetIQ.Web.Controllers
         {
             ViewData["Title"] = "Transcript";
             var transcript = await mediator.Send(new GetTranscriptByIdQuery { TranscriptId = id });
-            if (transcript == null) return NotFound();
-            if (transcript.HostId != CurrentUserId &&
-                !transcript.ParticipantIds.Contains(CurrentUserId))
-                return Forbid();
+            if (transcript == null) throw new NotFoundException("Transcript not found");
+            if (!await meetingRepository.CanUserViewTranscriptAsync(transcript.MeetingId, CurrentUserId))
+                throw new NotFoundException("Transcript not found");
             return View(transcript);
         }
     }

@@ -8,5 +8,6 @@ namespace MeetIQ.Application.Features.Tasks.Commands.ChangeTaskStatusCommand
     {
         public Guid TaskId { get; set; }
         public Domain.Enums.TaskStatus Status { get; set; }
+        public string RequesterId { get; set; } = string.Empty;
     }
 }

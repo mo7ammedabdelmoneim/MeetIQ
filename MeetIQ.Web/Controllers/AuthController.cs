@@ -1,4 +1,6 @@
-﻿using MediatR;
+﻿using FluentValidation;
+using MediatR;
+using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Features.Auth.Commands.ExternalLoginCommand;
 using MeetIQ.Application.Features.Auth.Commands.LoginCommand;
 using MeetIQ.Application.Features.Auth.Commands.RegisterCommand;
@@ -23,14 +25,17 @@ namespace MeetIQ.Web.Controllers
 
         //  Register 
         [HttpGet]
-        public IActionResult Register()
+        public IActionResult Register(string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
         [HttpPost]
-        public async Task<IActionResult> Register(RegisterDto dto)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(RegisterDto dto, string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             if (!ModelState.IsValid)
                 return View(dto);
 
@@ -39,28 +44,41 @@ namespace MeetIQ.Web.Controllers
                 var command = new RegisterCommand(dto);
                 var result = await _mediator.Send(command);
 
-                return RedirectToAction("Index", "Home");
+                return RedirectAfterAuth(returnUrl);
             }
-            catch (Exception ex)
+            catch (ValidationException ex)
+            {
+                AddValidationErrorsToModelState(ex);
+                return View(dto);
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
             {
                 ModelState.AddModelError("", ex.Message);
+                return View(dto);
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError("", "Something went wrong. Please try again.");
                 return View(dto);
             }
         }
 
 
 
-        
+
         //  Login 
         [HttpGet]
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
         [HttpPost]
-        public async Task<IActionResult> Login(LoginDto dto)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Login(LoginDto dto, string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
             if (!ModelState.IsValid)
                 return View(dto);
 
@@ -69,13 +87,50 @@ namespace MeetIQ.Web.Controllers
                 var command = new LoginCommand(dto);
                 var result = await _mediator.Send(command);
 
-                return RedirectToAction("Index", "Home");
+                return RedirectAfterAuth(returnUrl);
             }
-            catch (Exception ex)
+            catch (ValidationException ex)
+            {
+                AddValidationErrorsToModelState(ex);
+                return View(dto);
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
             {
                 ModelState.AddModelError("", ex.Message);
                 return View(dto);
             }
+            catch (Exception)
+            {
+                ModelState.AddModelError("", "Something went wrong. Please try again.");
+                return View(dto);
+            }
+        }
+
+        private void AddValidationErrorsToModelState(ValidationException ex)
+        {
+            var errors = ex.Errors?
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Distinct()
+                .ToList();
+
+            if (errors is { Count: > 0 })
+            {
+                foreach (var error in errors)
+                    ModelState.AddModelError("", error);
+            }
+            else
+            {
+                ModelState.AddModelError("", "Please check your input and try again.");
+            }
+        }
+
+        private IActionResult RedirectAfterAuth(string? returnUrl)
+        {
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                return LocalRedirect(returnUrl);
+
+            return RedirectToAction("Index", "Home");
         }
 
 
@@ -83,6 +138,7 @@ namespace MeetIQ.Web.Controllers
         // Logout
         [Authorize]
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             await signInManager.SignOutAsync();
@@ -92,6 +148,7 @@ namespace MeetIQ.Web.Controllers
 
         //ExternalLogin
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult ExternalLogin(string provider, string? returnUrl = null)
         {
             var redirectUrl = Url.Action("ExternalLoginCallback", "Auth", new { returnUrl });
@@ -105,7 +162,7 @@ namespace MeetIQ.Web.Controllers
         {
             if (remoteError != null)
             {
-                ModelState.AddModelError("", $"Error from provider: {remoteError}");
+                TempData["LoginError"] = $"Error from provider: {remoteError}";
                 return RedirectToAction("Login");
             }
 
@@ -113,20 +170,40 @@ namespace MeetIQ.Web.Controllers
 
             if (info == null)
             {
-                ModelState.AddModelError("", "Error loading external login info");
+                TempData["LoginError"] = "Error loading external login info.";
                 return RedirectToAction("Login");
             }
 
             try
             {
                 var command = new ExternalLoginCommand(info, returnUrl);
-                var result = await _mediator.Send(command);
+                await _mediator.Send(command);
+
+                if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    return LocalRedirect(returnUrl);
 
                 return RedirectToAction("Index", "Home");
             }
-            catch (Exception ex)
+            catch (ValidationException ex)
             {
-                ModelState.AddModelError("", ex.Message);
+                var errors = ex.Errors?
+                    .Select(e => e.ErrorMessage)
+                    .Where(m => !string.IsNullOrWhiteSpace(m))
+                    .Distinct()
+                    .ToList();
+                TempData["LoginError"] = errors is { Count: > 0 }
+                    ? string.Join(". ", errors)
+                    : "Please check your input and try again.";
+                return RedirectToAction("Login");
+            }
+            catch (Exception ex) when (ex is BadRequestException or NotFoundException or UnauthorizedException)
+            {
+                TempData["LoginError"] = ex.Message;
+                return RedirectToAction("Login");
+            }
+            catch (Exception)
+            {
+                TempData["LoginError"] = "Something went wrong. Please try again.";
                 return RedirectToAction("Login");
             }
         }

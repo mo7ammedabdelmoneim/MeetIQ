@@ -1,5 +1,7 @@
 ﻿using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -14,6 +16,8 @@ namespace MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand
         private readonly IMeetingRepository _meetingRepository;
         private readonly ITaskRepository _taskRepository;
         private readonly INoteRepository _noteRepository;
+        private readonly ISeriesRepository _seriesRepository;
+        private readonly ILiveUpdateService _liveUpdateService;
         private readonly ILogger<ConfirmAnalysisCommandHandler> _logger;
 
         public ConfirmAnalysisCommandHandler(
@@ -21,12 +25,16 @@ namespace MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand
             IMeetingRepository meetingRepository,
             ITaskRepository taskRepository,
             INoteRepository noteRepository,
+            ISeriesRepository seriesRepository,
+            ILiveUpdateService liveUpdateService,
             ILogger<ConfirmAnalysisCommandHandler> logger)
         {
             _summaryRepository = summaryRepository;
             _meetingRepository = meetingRepository;
             _taskRepository = taskRepository;
             _noteRepository = noteRepository;
+            _seriesRepository = seriesRepository;
+            _liveUpdateService = liveUpdateService;
             _logger = logger;
         }
 
@@ -71,6 +79,7 @@ namespace MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand
                     existing.IsEdited = false;
                 }
 
+                var createdTaskIds = new List<Guid>();
                 foreach (var t in request.ApprovedTasks)
                 {
                     var priority = t.Priority?.ToLower() switch
@@ -85,8 +94,12 @@ namespace MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand
                         DateTime.TryParse(t.DueDate, out var parsed))
                         dueDate = DateTime.SpecifyKind(parsed, DateTimeKind.Utc);
 
+                    var taskId = Guid.NewGuid();
+                    createdTaskIds.Add(taskId);
+
                     await _taskRepository.AddAsync(new TaskItem
                     {
+                        Id = taskId,
                         Title = t.Title,
                         Description = t.Description,
                         Priority = priority,
@@ -113,6 +126,32 @@ namespace MeetIQ.Application.Features.Meetings.Commands.ConfirmAnalysisCommand
                 }
 
                 await _taskRepository.SaveChangesAsync();
+
+                _liveUpdateService.Queue(LiveTopics.Meeting(meeting.Id), meeting.Id, new[] { meeting.HostId });
+
+                if (createdTaskIds.Count > 0)
+                {
+                    IEnumerable<string> taskAudience;
+                    if (meeting.SeriesId.HasValue)
+                    {
+                        var activeMembers = await _seriesRepository.GetActiveMembersAsync(meeting.SeriesId.Value, ct);
+                        taskAudience = activeMembers
+                            .Select(m => m.Id)
+                            .Append(meeting.HostId)
+                            .Distinct(StringComparer.Ordinal)
+                            .ToList();
+                    }
+                    else
+                    {
+                        taskAudience = new[] { meeting.HostId };
+                    }
+
+                    _liveUpdateService.Queue(LiveTopics.Tasks, null, taskAudience);
+                    foreach (var taskId in createdTaskIds)
+                    {
+                        _liveUpdateService.Queue(LiveTopics.Task(taskId), taskId, taskAudience);
+                    }
+                }
 
                 _logger.LogInformation(
                     "Confirmed analysis for meeting {Id}: {T} tasks, {N} notes",

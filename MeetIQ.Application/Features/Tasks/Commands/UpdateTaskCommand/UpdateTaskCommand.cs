@@ -12,8 +12,7 @@ namespace MeetIQ.Application.Features.Tasks.Commands.UpdateTaskCommand
         public TaskPriority Priority { get; set; }
         public Domain.Enums.TaskStatus Status { get; set; }
         public DateTime? DueDate { get; set; }
-        public string? AssigneeEmail { get; set; }
-        public bool ClearAssignee { get; set; }
+        public string? AssigneeId { get; set; }
     }
 
 }

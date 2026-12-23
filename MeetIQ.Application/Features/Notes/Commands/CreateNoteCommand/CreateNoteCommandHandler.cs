@@ -27,8 +27,11 @@ namespace MeetIQ.Application.Features.Notes.Commands.CreateNoteCommand
         {
             if (request.MeetingId.HasValue)
             {
-                var meeting = await _meetingRepository.GetAsync(x => x.Id == request.MeetingId);
-                if (meeting == null)
+                var canView = await _meetingRepository.CanUserViewMeetingAsync(
+                    request.MeetingId.Value,
+                    request.AuthorId,
+                    cancellationToken: cancellationToken);
+                if (!canView)
                     throw new NotFoundException("Meeting not found");
             }
 

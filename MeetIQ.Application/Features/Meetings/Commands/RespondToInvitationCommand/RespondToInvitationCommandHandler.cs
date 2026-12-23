@@ -1,8 +1,9 @@
-﻿using MediatR;
+using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationCommand
@@ -11,16 +12,25 @@ namespace MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationComma
     {
         private readonly IMeetingRepository meetingRepository;
         private readonly IUserRepository userRepository;
-        private readonly INotificationService notificationService;   
+        private readonly INotificationRepository notificationRepository;
+        private readonly INotificationPusher notificationPusher;
+        private readonly INotificationService notificationService;
+        private readonly ILiveUpdateService liveUpdateService;
 
         public RespondToInvitationCommandHandler(
             IMeetingRepository meetingRepository,
             IUserRepository userRepository,
-            INotificationService notificationService)
+            INotificationRepository notificationRepository,
+            INotificationPusher notificationPusher,
+            INotificationService notificationService,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
             this.userRepository = userRepository;
+            this.notificationRepository = notificationRepository;
+            this.notificationPusher = notificationPusher;
             this.notificationService = notificationService;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<bool> Handle(
@@ -45,6 +55,14 @@ namespace MeetIQ.Application.Features.Meetings.Commands.RespondToInvitationComma
 
             meetingRepository.UpdateInvitation(invitation);
             await meetingRepository.SaveChangesAsync();
+
+            await notificationRepository.MarkInvitationReceivedAsReadAsync(request.UserId, invitation.Id);
+            var unreadCount = await notificationRepository.GetUnreadCountAsync(request.UserId);
+            await notificationPusher.PushUnreadCountAsync(request.UserId, unreadCount);
+
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting!.Id), meeting.Id, new[] { meeting.HostId });
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, new[] { meeting.HostId, request.UserId });
+            liveUpdateService.Queue(LiveTopics.Invitations, invitation.Id, new[] { request.UserId });
 
             // Notify 
             var accepted = request.Response == InvitationStatus.Accepted;

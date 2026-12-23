@@ -1,4 +1,8 @@
-﻿@model MeetingDetailsDto
+﻿@using MeetIQ.Application.Common.Constants
+@using MeetIQ.Application.Common.Options
+@using Microsoft.Extensions.Options
+@inject IOptions<MeetingsOptions> MeetingsOptions
+@model MeetingDetailsDto
 
 @{
     ViewData["Title"] = Model.Title;
@@ -19,41 +23,6 @@
     var transcriptFailed  = Model.TranscriptStatus == TranscriptStatus.Failed;
     var transcriptPending = Model.TranscriptStatus == TranscriptStatus.PendingTranscription;
 }
-
-<!-- ══════════════════════════════════════════
-     TRANSCRIBE OVERLAY
-══════════════════════════════════════════ -->
-<div id="transcribe-overlay"
-     class="hidden fixed inset-0 z-50 bg-surface/90 backdrop-blur-sm
-            flex flex-col items-center justify-center gap-4">
-    <div class="bg-surface-card border border-surface-border rounded-2xl p-8
-                flex flex-col items-center gap-5 w-80 shadow-2xl">
-
-        <!-- Animated mic icon -->
-        <div class="relative flex items-center justify-center w-16 h-16">
-            <span class="absolute inline-flex h-full w-full rounded-full bg-brand-500/20 animate-ping"></span>
-            <div class="relative w-14 h-14 rounded-full bg-brand-600/20 border border-brand-600/40
-                        flex items-center justify-center">
-                <i data-lucide="mic-2" class="w-6 h-6 text-brand-400"></i>
-            </div>
-        </div>
-
-        <div class="text-center">
-            <p class="text-white font-semibold text-sm">Transcribing Audio…</p>
-            <p class="text-slate-500 text-xs mt-1.5 leading-relaxed">
-                Whisper is converting your recording to text.<br/>This may take a minute.
-            </p>
-        </div>
-
-        <!-- Progress bar (indeterminate) -->
-        <div class="w-full bg-surface-border rounded-full h-1 overflow-hidden">
-            <div class="h-1 bg-brand-500 rounded-full animate-[progress_2s_ease-in-out_infinite]"
-                 style="width: 40%"></div>
-        </div>
-
-        <p class="text-slate-600 text-[11px]">Please don't close this tab</p>
-    </div>
-</div>
 
 <!-- ══════════════════════════════════════════
      ANALYZE OVERLAY
@@ -125,30 +94,15 @@
         Back to Meetings
     </a>
 
-    @if (TempData["Success"] != null)
-    {
-        <div class="flex items-center gap-3 px-4 py-3 rounded-xl
-                    bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
-            <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
-            @TempData["Success"]
-        </div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="flex items-center gap-3 px-4 py-3 rounded-xl
-                    bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-            @TempData["Error"]
-        </div>
-    }
-
     <!-- ── HEADER CARD ── -->
-    <div class="bg-surface-card border border-surface-border rounded-2xl p-6">
+    <div class="bg-surface-card border border-surface-border rounded-2xl p-6"
+         data-live-region="meeting-header"
+         data-live-topics="@LiveTopics.Meeting(Model.Id)">
         <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
                 <div class="flex items-center gap-3 flex-wrap mb-3">
                     <h2 class="text-xl font-semibold text-white truncate">@Model.Title</h2>
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full border @statusColor">
+                    <span id="meeting-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full border @statusColor">
                         @if (Model.Status == MeetingStatus.InProgress)
                         {
                             <span class="inline-flex items-center gap-1.5">
@@ -188,12 +142,18 @@
             </div>
 
             <!-- Action Buttons -->
-            <div class="flex flex-col gap-2 shrink-0">
+            <div id="meeting-actions" class="flex flex-col gap-2 shrink-0">
                 @if (Model.Status == MeetingStatus.Scheduled && isHost)
                 {
-                    <form asp-action="Start" method="post">
+                    var scheduledUtc = DateTime.SpecifyKind(Model.ScheduledAt, DateTimeKind.Utc);
+                    var windowOpenUtc = MeetingsOptions.Value.GetWindowStartUtc(scheduledUtc);
+                    <form asp-action="Start" method="post"
+                          class="js-start-meeting-form"
+                          data-window-open-utc="@windowOpenUtc.ToString("O")"
+                          data-scheduled-utc="@scheduledUtc.ToString("O")">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="meetingId" value="@Model.Id" />
+                        <input type="hidden" name="forceStartEarly" value="false" />
                         <button type="submit"
                                 class="w-full flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500
                                        text-white text-sm font-semibold rounded-xl transition-colors">
@@ -212,7 +172,11 @@
                     </a>
                     @if (isHost)
                     {
-                        <form asp-action="End" method="post">
+                        <form asp-action="End" method="post"
+                              data-confirm-title="End meeting?"
+                              data-confirm-text="This will end the meeting for everyone."
+                              data-confirm-ok="End Meeting"
+                              data-confirm-color="#ef4444">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="meetingId" value="@Model.Id" />
                             <button type="submit"
@@ -226,7 +190,12 @@
                 }
                 @if (Model.Status == MeetingStatus.Scheduled && isHost)
                 {
-                    <form asp-action="Cancel" method="post">
+                    <form asp-action="Cancel" method="post"
+                          data-confirm-title="Cancel meeting?"
+                          data-confirm-text="Are you sure you want to cancel this meeting? This action cannot be undone."
+                          data-confirm-ok="Cancel Meeting"
+                          data-confirm-cancel="Keep Meeting"
+                          data-confirm-color="#ef4444">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="meetingId" value="@Model.Id" />
                         <button type="submit"
@@ -243,7 +212,9 @@
     </div>
 
     <!-- ── INFO ROW: Recording · Transcript · Summary ── -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4"
+         data-live-region="meeting-info-row"
+         data-live-topics="@LiveTopics.Meeting(Model.Id)">
 
         <!-- Recording -->
         <div class="bg-surface-card border border-surface-border rounded-xl p-4">
@@ -256,8 +227,7 @@
                 </div>
                 @if (isHost && !transcriptDone && !transcriptRunning)
                 {
-                    <form id="transcribe-form" asp-action="Transcribe" method="post"
-                          onsubmit="showOverlay('transcribe-overlay')">
+                    <form id="transcribe-form" asp-action="Transcribe" method="post">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="meetingId" value="@Model.Id" />
                         <button type="submit"
@@ -269,15 +239,18 @@
                         </button>
                     </form>
                 }
-                @if (transcriptRunning)
+                @if (isHost && transcriptRunning)
                 {
-                    <div class="flex items-center gap-2 text-xs text-amber-400 mt-1">
+                    <button type="button" disabled
+                            class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg
+                                   bg-amber-500/10 border border-amber-500/20
+                                   text-amber-400 text-xs font-semibold opacity-75 cursor-not-allowed">
                         <svg class="animate-spin w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                         </svg>
                         Transcribing…
-                    </div>
+                    </button>
                 }
             }
             else if (Model.Status == MeetingStatus.Ended)
@@ -299,14 +272,21 @@
         <!-- Transcript -->
         <div class="bg-surface-card border border-surface-border rounded-xl p-4">
             <p class="text-xs text-slate-600 uppercase tracking-wider mb-3">Transcript</p>
-            @if (transcriptDone && Model.TranscriptId.HasValue)
+            @if (!isHost)
+            {
+                <p class="text-sm text-slate-600 flex items-center gap-2">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    Host only
+                </p>
+            }
+            else if (transcriptDone && Model.TranscriptId.HasValue)
             {
                 <a href="@Url.Action("Details", "Transcripts", new { id = Model.TranscriptId })"
                    class="flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 transition-colors mb-3">
                     <i data-lucide="mic-2" class="w-4 h-4"></i>
                     View Transcript
                 </a>
-                @if (!Model.HasSummary && isHost)
+                @if (!Model.HasSummary)
                 {
                     <button type="button"
                             onclick="startAnalysis()"
@@ -326,14 +306,14 @@
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                     </svg>
-                    Whisper is working…
+                    Transcribing…
                 </div>
             }
             else if (transcriptFailed)
             {
                 <p class="text-sm text-red-400 flex items-center gap-2">
                     <i data-lucide="alert-circle" class="w-4 h-4"></i>
-                    Transcription failed
+                    @(Model.IsNoSpeech ? TranscriptionMessages.NoSpeechDetected : TranscriptionMessages.GenericFailure)
                 </p>
             }
             else if (transcriptPending)
@@ -363,7 +343,7 @@
                     View Summary
                 </a>
             }
-            else if (transcriptDone)
+            else if (!isHost || transcriptDone)
             {
                 <p class="text-sm text-slate-500 flex items-center gap-2">
                     <i data-lucide="clock" class="w-4 h-4"></i>
@@ -403,6 +383,7 @@
     </div>
 
     <!-- ── PARTICIPANTS ── -->
+    <div class="empty:hidden" data-live-region="meeting-participants" data-live-topics="@LiveTopics.Meeting(Model.Id)">
     @if (Model.Participants.Any())
     {
         <div class="bg-surface-card border border-surface-border rounded-2xl overflow-hidden">
@@ -446,6 +427,7 @@
             </div>
         </div>
     }
+    </div>
 
     @if (isHost)
     {
@@ -546,6 +528,10 @@
         async function fetchUsers(term) {
             try {
                 const res  = await fetch(`/Meetings/SearchUsers?term=${encodeURIComponent(term)}&meetingId=${MEETING_ID}`);
+                if (!res.ok) {
+                    loadingEl?.classList.add('hidden');
+                    return;
+                }
                 const data = await res.json();
                 loadingEl?.classList.add('hidden');
 
@@ -613,33 +599,24 @@
                 if (res.ok || res.redirected) {
                     window.location.reload();
                 } else {
-                    throw new Error(`HTTP ${res.status}`);
+                    const err = new Error(`HTTP ${res.status}`);
+                    err.alreadyToasted = Boolean(res.__meetiqToasted);
+                    throw err;
                 }
             } catch (err) {
                 console.error('Invite failed:', err);
                 btn.disabled = false;
                 btn.innerHTML = '<i data-lucide="send" class="w-3.5 h-3.5"></i> Send Invite';
                 lucide.createIcons();
-                showToast('Failed to send invitation. Please try again.', 'error');
+                if (!err?.alreadyToasted) {
+                    showToast('Failed to send invitation. Please try again.', 'error');
+                }
             }
         }
 
         // ── Toast ──────────────────────────────────────────────────
         function showToast(message, type = 'success') {
-            const colors = type === 'error'
-                ? 'bg-red-500/10 border-red-500/30 text-red-400'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400';
-            const toast = document.createElement('div');
-            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2
-                               px-4 py-2.5 rounded-xl border text-sm font-medium shadow-lg z-50
-                               transition-all duration-200 opacity-0 translate-y-2 ${colors}`;
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 200);
-            }, 3000);
+            window.MeetIQToast?.show(type, message);
         }
 
         // ── XSS protection ─────────────────────────────────────────
@@ -677,12 +654,19 @@
                 const res = await fetch('/Meetings/PreviewAnalysis', {
                     method: 'POST', body: formData
                 });
+                if (!res.ok) {
+                    document.getElementById('analyze-overlay')?.classList.add('hidden');
+                    if (!res.__meetiqToasted) {
+                        showToast('Analysis failed.', 'error');
+                    }
+                    return;
+                }
                 const data = await res.json();
 
                 document.getElementById('analyze-overlay')?.classList.add('hidden');
 
                 if (!data.success) {
-                    showToast(data.error ?? 'Analysis failed.', 'error');
+                    showToast(data.message ?? data.error ?? 'Analysis failed.', 'error');
                     return;
                 }
 
@@ -1083,6 +1067,15 @@
                     },
                     body: JSON.stringify(payload),
                 });
+                if (!res.ok) {
+                    if (!res.__meetiqToasted) {
+                        showToast('Save failed.', 'error');
+                    }
+                    btn.disabled = false;
+                    btn.innerHTML = '<i data-lucide="save" class="w-3.5 h-3.5"></i> <span>Save items</span>';
+                    lucide.createIcons();
+                    return;
+                }
                 const data = await res.json();
 
                 if (data.success) {
@@ -1090,7 +1083,7 @@
                     // small delay so modal closes gracefully
                     setTimeout(() => window.location.reload(), 300);
                 } else {
-                    showToast(data.error ?? 'Save failed.', 'error');
+                    showToast(data.message ?? data.error ?? 'Save failed.', 'error');
                     btn.disabled = false;
                     btn.innerHTML = '<i data-lucide="save" class="w-3.5 h-3.5"></i> <span>Save items</span>';
                     lucide.createIcons();
@@ -1108,5 +1101,73 @@
         document.getElementById('review-modal')?.addEventListener('click', function (e) {
             if (e.target === this) closeReviewModal();
         });
+
+        @if (Model.Status == MeetingStatus.InProgress)
+        {
+            <text>
+            (function initMeetingEndedListener() {
+                if (typeof signalR === 'undefined') return;
+                const hub = new signalR.HubConnectionBuilder()
+                    .withUrl('/meetingHub')
+                    .withAutomaticReconnect()
+                    .build();
+
+                hub.on('MeetingEnded', () => {
+                    const badge = document.getElementById('meeting-status-badge');
+                    if (badge) {
+                        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full border text-slate-400 bg-slate-400/10 border-slate-400/20';
+                        badge.textContent = 'Ended';
+                    }
+
+                    const actions = document.getElementById('meeting-actions');
+                    if (actions) {
+                        actions.innerHTML = '';
+                    }
+
+                    if (typeof showToast === 'function') {
+                        showToast('Meeting ended.', 'info');
+                    }
+                });
+
+                hub.start()
+                    .then(() => hub.invoke('JoinMeeting', MEETING_ID))
+                    .catch(err => console.warn('MeetingHub connect failed:', err));
+            })();
+            </text>
+        }
+
+        @if (isHost && transcriptRunning)
+        {
+            <text>
+            (function () {
+                const POLL_INTERVAL_MS = 5000;
+                const MAX_POLL_MS = 15 * 60 * 1000;
+                const startedAt = Date.now();
+
+                const timer = setInterval(async () => {
+                    if (Date.now() - startedAt >= MAX_POLL_MS) {
+                        clearInterval(timer);
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/Meetings/TranscriptStatus/${MEETING_ID}`, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-MeetIQ-Silent': '1'
+                            }
+                        });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (data.status === 'Completed' || data.status === 'Failed') {
+                            clearInterval(timer);
+                            window.location.reload();
+                        }
+                    } catch {
+                        // Ignore transient network errors and continue polling until timeout
+                    }
+                }, POLL_INTERVAL_MS);
+            })();
+            </text>
+        }
     </script>
 }

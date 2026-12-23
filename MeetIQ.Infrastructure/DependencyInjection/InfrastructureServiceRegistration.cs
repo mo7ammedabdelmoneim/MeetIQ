@@ -1,15 +1,14 @@
 ﻿using Hangfire;
 using Hangfire.SqlServer;
+using MeetIQ.Application.Common.Options;
 using MeetIQ.Application.Features.Tasks.Services;
 using MeetIQ.Application.Interfaces;
 using MeetIQ.Application.Interfaces.Repositories;
 using MeetIQ.Application.Interfaces.Services;
-using MeetIQ.Application.Services;
 using MeetIQ.Domain.Entities;
+using MeetIQ.Infrastructure.Identity;
+using MeetIQ.Infrastructure.Persistence;
 using MeetIQ.Infrastructure.Persistence.Repositories;
-using MeetIQ.Infrastructure.Presistence;
-using MeetIQ.Infrastructure.Presistence.Repositories;
-using MeetIQ.Infrastructure.Repositories;
 using MeetIQ.Infrastructure.Services;
 using MeetIQ.Infrastructure.SignalR;
 using Microsoft.AspNetCore.Identity;
@@ -112,11 +111,9 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.AddScoped<ITaskRepository, TaskRepository>();
             services.AddScoped<IMeetingRepository, MeetingRepository>();
-            services.AddScoped<IMeetingParticipantRepository, MeetingParticipantRepository>();
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<INoteRepository, NoteRepository>();
             services.AddScoped<ITagRepository, TagRepository>();
-            services.AddScoped<INoteTagRepository, NoteTagRepository>();
             services.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
             services.AddScoped<IDashboardRepository, DashboardRepository>();
             services.AddScoped<IFeedbackRepository, FeedbackRepository>();
@@ -124,6 +121,7 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<ISystemHealthRepository, SystemHealthRepository>();
             services.AddScoped<ITranscriptRepository, TranscriptRepository>();
             services.AddScoped<ISummaryRepository, SummaryRepository>();
+            services.AddScoped<ISeriesRepository, SeriesRepository>();
 
             // Services
             services.AddScoped<IAuthService, AuthService>();
@@ -131,16 +129,19 @@ namespace MeetIQ.Infrastructure.DependencyInjection
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IFileStorageService, LocalFileStorageService>();
             services.AddScoped<IRecordingService, RecordingService>();
-            services.AddScoped<ITranscriptionService, WhisperTranscriptionService>();
-            services.AddScoped<ITaskAssignmentValidator, TaskAssignmentValidator>();
+            services.AddScoped<WhisperTranscriptionService>();
+            services.AddHttpClient<ITranscriptionService, GroqTranscriptionService>();
+            services.AddScoped<ITaskPermissionService, TaskPermissionService>();
+            services.AddScoped<ITaskReassignmentService, TaskReassignmentService>();
             services.AddHttpClient<IAnalysisService, GroqAnalysisService>();
-            services.AddScoped<ITranscriptionService, WhisperTranscriptionService>();
             services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
+            services.AddScoped<ILiveUpdateService, LiveUpdateService>();
                        
             
             // Options
             services.Configure<WhisperOptions>(configuration.GetSection("Whisper"));
             services.Configure<GroqOptions>(configuration.GetSection("Groq"));
+            services.Configure<MeetingsOptions>(configuration.GetSection(MeetingsOptions.SectionName));
 
             return services;
         }

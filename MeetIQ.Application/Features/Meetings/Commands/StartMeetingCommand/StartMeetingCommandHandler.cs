@@ -1,8 +1,11 @@
-﻿using MediatR;
+using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
+using MeetIQ.Application.Common.Options;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
+using Microsoft.Extensions.Options;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.StartMeetingCommand
 {
@@ -10,13 +13,19 @@ namespace MeetIQ.Application.Features.Meetings.Commands.StartMeetingCommand
     {
         private readonly IMeetingRepository meetingRepository;
         private readonly INotificationService notificationService;
+        private readonly ILiveUpdateService liveUpdateService;
+        private readonly MeetingsOptions meetingsOptions;
 
         public StartMeetingCommandHandler(
             IMeetingRepository meetingRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            ILiveUpdateService liveUpdateService,
+            IOptions<MeetingsOptions> meetingsOptions)
         {
             this.meetingRepository = meetingRepository;
             this.notificationService = notificationService;
+            this.liveUpdateService = liveUpdateService;
+            this.meetingsOptions = meetingsOptions.Value;
         }
 
         public async Task<bool> Handle(
@@ -34,24 +43,33 @@ namespace MeetIQ.Application.Features.Meetings.Commands.StartMeetingCommand
             if (meeting.Status != MeetingStatus.Scheduled)
                 throw new BadRequestException("Meeting cannot be started in its current status");
 
+            var windowStartUtc = meetingsOptions.GetWindowStartUtc(meeting.ScheduledAt);
+            if (DateTime.UtcNow < windowStartUtc && !request.ForceStartEarly)
+                throw new BadRequestException(
+                    $"Meeting cannot be started more than {Math.Max(0, meetingsOptions.EarlyStartWindowMinutes)} minutes before its scheduled time without confirmation.");
+
             meeting.Status = MeetingStatus.InProgress;
             meeting.StartedAt = DateTime.UtcNow;
 
             meetingRepository.Update(meeting);
             await meetingRepository.SaveChangesAsync();
 
-            var invitedUserIds = await meetingRepository.GetInvitedUserIdsAsync(request.MeetingId);
+            var audienceIds = await meetingRepository.GetMeetingViewerUserIdsAsync(meeting.Id, cancellationToken);
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting.Id), meeting.Id, audienceIds);
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, audienceIds);
 
-            var notifyTasks = invitedUserIds.Select(uid =>
-                notificationService.NotifyMeetingAsync(
+            var recipientIds = await meetingRepository.GetNotificationRecipientIdsAsync(request.MeetingId);
+
+            foreach (var uid in recipientIds)
+            {
+                await notificationService.NotifyMeetingAsync(
                     userId: uid,
                     type: NotificationType.YouWereAddedToMeeting,
                     title: "Meeting Started!",
                     message: $"\"{meeting.Title}\" is now live. Join now!",
                     meetingId: meeting.Id,
-                    actionUrl: $"/Meetings/Room/{meeting.Id}"));
-
-            await Task.WhenAll(notifyTasks);
+                    actionUrl: $"/Meetings/Room/{meeting.Id}");
+            }
 
             return true;
         }

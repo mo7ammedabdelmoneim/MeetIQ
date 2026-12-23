@@ -17,6 +17,17 @@ namespace MeetIQ.Application.Features.Meetings.Queries.GetMeetingByIdQuery
             GetMeetingByIdQuery request,
             CancellationToken cancellationToken)
         {
+            if (!string.IsNullOrWhiteSpace(request.UserId))
+            {
+                var canView = await meetingRepository.CanUserViewMeetingAsync(
+                    request.MeetingId,
+                    request.UserId,
+                    cancellationToken: cancellationToken);
+
+                if (!canView)
+                    return null;
+            }
+
             return await meetingRepository.GetByIdAsync(request.MeetingId);
         }
     }

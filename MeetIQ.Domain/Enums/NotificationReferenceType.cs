@@ -9,5 +9,6 @@
         Summary = 5,
         CalendarEvent = 6,
         FeedbackReport = 7,
+        Series = 8,
     }
 }

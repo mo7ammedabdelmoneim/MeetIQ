@@ -1,5 +1,4 @@
-﻿using MediatR;
-using MeetIQ.Application.Features.Meetings.DTOs;
+﻿using MeetIQ.Application.Features.Meetings.DTOs;
 using MeetIQ.Application.Interfaces;
 
 namespace MeetIQ.Application.Features.Meetings.Commands.PreviewAnalysisCommand

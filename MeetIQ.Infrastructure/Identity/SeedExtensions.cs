@@ -1,6 +1,8 @@
 ﻿using MeetIQ.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MeetIQ.Infrastructure.Identity
 {
@@ -10,9 +12,11 @@ namespace MeetIQ.Infrastructure.Identity
         {
             var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+            var configuration = services.GetRequiredService<IConfiguration>();
+            var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(UserSeeder));
 
             await RoleSeeder.SeedAsync(roleManager);
-            await UserSeeder.SeedAdminAsync(userManager);
+            await UserSeeder.SeedAdminAsync(userManager, configuration, logger);
         }
     }
 }

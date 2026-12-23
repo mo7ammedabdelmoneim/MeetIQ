@@ -1,7 +1,8 @@
-﻿using MediatR;
+using MediatR;
+using MeetIQ.Application.Common.Constants;
 using MeetIQ.Application.Common.Exceptions;
 using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Entities;
 using MeetIQ.Domain.Enums;
 
@@ -12,15 +13,18 @@ namespace MeetIQ.Application.Features.Meetings.Commands.InviteUserCommand
         private readonly IMeetingRepository meetingRepository;
         private readonly IUserRepository userRepository;
         private readonly INotificationService notificationService;
+        private readonly ILiveUpdateService liveUpdateService;
 
         public InviteUserCommandHandler(
             IMeetingRepository meetingRepository,
             IUserRepository userRepository,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            ILiveUpdateService liveUpdateService)
         {
             this.meetingRepository = meetingRepository;
             this.userRepository = userRepository;
             this.notificationService = notificationService;
+            this.liveUpdateService = liveUpdateService;
         }
 
         public async Task<Guid> Handle(
@@ -61,6 +65,10 @@ namespace MeetIQ.Application.Features.Meetings.Commands.InviteUserCommand
 
             await meetingRepository.AddInvitationAsync(invitation);
             await meetingRepository.SaveChangesAsync();
+
+            liveUpdateService.Queue(LiveTopics.Invitations, invitation.Id, new[] { request.InvitedUserId });
+            liveUpdateService.Queue(LiveTopics.Meetings, meeting.Id, new[] { request.InvitedUserId });
+            liveUpdateService.Queue(LiveTopics.Meeting(meeting.Id), meeting.Id, new[] { meeting.HostId });
 
             // Notify 
             await notificationService.NotifyAsync(

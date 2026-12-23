@@ -40,7 +40,7 @@ namespace MeetIQ.Web.Controllers
 
             var profile = await mediator.Send(new GetMyProfileQuery { UserId = CurrentUserId });
 
-            if (profile == null) return NotFound();
+            if (profile == null) throw new NotFoundException("Profile not found");
 
             ViewBag.UpdateModel = new UpdateProfileViewModel
             {
@@ -77,7 +77,8 @@ namespace MeetIQ.Web.Controllers
 
             // refresh the auth cookie so sidebar shows new name/avatar
             var user = await userManager.FindByIdAsync(CurrentUserId);
-            await signInManager.RefreshSignInAsync(user);
+            if (user != null)
+                await signInManager.RefreshSignInAsync(user);
 
             TempData["Success"] = "Profile updated successfully.";
             return RedirectToAction(nameof(Index));

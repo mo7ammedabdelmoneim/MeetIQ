@@ -4,7 +4,7 @@
     {
         public Guid Id { get; set; }
         public string Title { get; set; } = null!;
-        public string UserId { get; set; } = null!;
+        public string RecipientId { get; set; } = null!;
         public DateTime DueDate { get; set; }
     }
 }

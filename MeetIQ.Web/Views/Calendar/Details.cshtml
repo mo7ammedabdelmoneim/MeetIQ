@@ -12,16 +12,6 @@
         <span class="text-slate-300">@Model.Title</span>
     </nav>
 
-    <!-- Success toast -->
-    @if (TempData["Success"] is string msg)
-    {
-        <div class="flex items-center gap-3 mb-4 px-4 py-3 bg-emerald-900/40 border border-emerald-700/50
-                    text-emerald-300 text-sm rounded-lg">
-            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-            @msg
-        </div>
-    }
-
     <div class="bg-surface-card border border-surface-border rounded-xl overflow-hidden">
 
         <!-- Color bar -->

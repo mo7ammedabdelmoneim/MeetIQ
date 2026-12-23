@@ -1,8 +1,8 @@
-﻿using MeetIQ.Application.Interfaces.Repositories;
-using MeetIQ.Application.Services;
+using MeetIQ.Application.Interfaces.Repositories;
+using MeetIQ.Application.Interfaces.Services;
 using MeetIQ.Domain.Enums;
 
-namespace MeetIQ.Infrastructure.Jobs
+namespace MeetIQ.Web.Infrastructure.Jobs
 {
     public class TaskOverdueJob
     {
@@ -35,7 +35,7 @@ namespace MeetIQ.Infrastructure.Jobs
             {
                 // one notification per task per day 
                 bool alreadySent = await taskRepository
-                    .WasNotifiedRecentlyAsync(task.Id, NotificationType.TaskOverdue, withinHours: 20);
+                    .WasNotifiedRecentlyAsync(task.Id, task.RecipientId, NotificationType.TaskOverdue, withinHours: 20);
 
                 if (alreadySent) continue;
 
@@ -48,7 +48,7 @@ namespace MeetIQ.Infrastructure.Jobs
                 };
 
                 await notificationService.NotifyAsync(
-                    userId: task.UserId,
+                    userId: task.RecipientId,
                     type: NotificationType.TaskOverdue,
                     title: "Task Overdue",
                     message: $"\"{task.Title}\" was due {lateText} and is still open.",
